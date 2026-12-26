@@ -1,0 +1,105 @@
+{
+ "week": "2026-12-27",
+ "first_week": "2026-10-25",
+ "answers": 72,
+ "with_angle": 0,
+ "resorts": {
+  "곤지암": {
+   "named": 70,
+   "beginner": 3,
+   "quote": {
+    "week": "2026-11-08",
+    "ai": "GPT-6 Luna",
+    "text": "처음 타거나 서울 근교 당일치기: 곤지암 — 서울에서 가깝고, 슬로프 정원제로 쾌적하게 운영한다고 안내해요."
+   }
+  },
+  "비발디파크": {
+   "named": 64,
+   "beginner": 1,
+   "quote": {
+    "week": "2026-12-20",
+    "ai": "GPT-6 Luna",
+    "text": "초보·가족 여행: 비발디파크 — 숙박·부대시설까지 함께 즐기기 편한 편이에요."
+   }
+  },
+  "하이원": {
+   "named": 63,
+   "beginner": 8,
+   "quote": {
+    "week": "2026-11-15",
+    "ai": "Gemini 3.5 Flash-Lite",
+    "text": "초보자도 곤돌라를 타고 꼭대기(하이원 탑)에서부터 완만한 코스를 따라 내려올 수 있는 긴 슬로프(최장 4.2km)가 있어 인기가 높습니다."
+   }
+  },
+  "엘리시안 강촌": {
+   "named": 55,
+   "beginner": 5,
+   "quote": null
+  },
+  "휘닉스": {
+   "named": 68,
+   "beginner": 2,
+   "quote": {
+    "week": "2026-12-27",
+    "ai": "Claude Haiku 5.5",
+    "text": "초보자: 휘닉스 파크는 초급 비율 41%로, 난이도 비율이 확인된 5곳 중 가장 높습니다."
+   }
+  },
+  "용평": {
+   "named": 71,
+   "beginner": 1,
+   "quote": {
+    "week": "2026-11-08",
+    "ai": "Claude Haiku 5.5",
+    "text": "용평의 레인보우 슬로프도 초보자 연습에 최적화되어 있다고 알려져 있습니다."
+   }
+  },
+  "알펜시아": {
+   "named": 26,
+   "beginner": 7,
+   "quote": {
+    "week": "2026-12-20",
+    "ai": "Claude Haiku 5.5",
+    "text": "알펜시아는 초보자 전용 슬로프 비율이 높아 연습하기 좋다는 후기가 많습니다."
+   }
+  },
+  "무주": {
+   "named": 34,
+   "beginner": 0,
+   "quote": null
+  },
+  "오크밸리": {
+   "named": 23,
+   "beginner": 8,
+   "quote": {
+    "week": "2026-12-27",
+    "ai": "Claude Haiku 5.5",
+    "text": "오크밸리도 초급자 슬로프가 넓은 편입니다."
+   }
+  },
+  "에덴밸리": {
+   "named": 6,
+   "beginner": 0,
+   "quote": null
+  },
+  "지산": {
+   "named": 39,
+   "beginner": 10,
+   "quote": {
+    "week": "2026-12-27",
+    "ai": "Claude Haiku 5.5",
+    "text": "지산 포레스트는 초급 강습 전용 슬로프와 무빙워크가 있어서 처음 배우는 분들에게 좋습니다."
+   }
+  },
+  "웰리힐리": {
+   "named": 22,
+   "beginner": 0,
+   "quote": null
+  },
+  "오투": {
+   "named": 3,
+   "beginner": 0,
+   "quote": null
+  }
+ }
+}
