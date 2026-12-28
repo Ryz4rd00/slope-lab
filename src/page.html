@@ -5,15 +5,15 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap">
 <link rel="stylesheet" href="{{root}}style.css">
 </head><body data-root="{{root}}" data-resort="{{resort}}" data-week="{{week}}"><main>
-<div class="stage"><header><h1>{{h1}}</h1></header>
+<div class="stage"><p id="trip" hidden></p><header><h1>{{h1}}</h1></header>
 <div id="hill" role="slider" tabindex="0" aria-label="기울기" aria-valuemin="0" aria-valuemax="40" aria-valuenow="10">
 <svg viewBox="0 0 560 300" preserveAspectRatio="xMinYMin slice" aria-hidden="true">
+<g id="snow" transform="translate(0 70) rotate(10)"><path d="M-300 0H1200V1200H-300z" fill="#fff"/><path d="M-300 0H1200" stroke="#17212b" stroke-width="4"/></g>
+<g id="fan" transform="translate(0 70)"></g>{{goal}}
 <g id="trees" fill="#3d5a50"><path data-x="30" d="M0 4V-8M0-46l13 38h-26z"/><path data-x="66" d="M0 4V-6M0-34l10 28h-20z"/><path data-x="196" d="M0 4V-7M0-40l11 33h-22z"/></g>
-<g id="snow" transform="translate(0 70) rotate(10)"><path d="M-300 0H1200V1200H-300z" fill="#fff"/><path d="M-300 0H1200" stroke="#17212b" stroke-width="4"/>
-<g transform="translate(128 -51)" fill="none" stroke="#17212b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><circle cx="25" cy="7" r="4.5" fill="#17212b"/><path d="M23 15l-7 13 10 8-4 12M20 20l13 6M2 50h42"/></g></g>
-<g id="fan" transform="translate(0 70)"></g></svg><output id="deg">10°</output></div>
+<g id="skier" transform="translate(0 70) rotate(10)"><g transform="translate(128 -51)" fill="none" stroke="#17212b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><circle cx="25" cy="7" r="4.5" fill="#17212b"/><path d="M23 15l-7 13 10 8-4 12M20 20l13 6M2 50h42"/></g></g></svg><output id="deg">10°</output></div>
 <p id="same" aria-live="polite">{{first}}</p>
-<div class="acts"><button id="tilt">폰 기울여 보기</button><button id="mark">여기까지는 탈 수 있어요</button></div>
+<div class="acts"><button id="tilt">폰 기울여 보기</button><button id="mark">여기까지는 탈 수 있어요</button></div>{{hilljump}}
 </div><div class="rest"><section id="next" aria-live="polite" hidden></section>
 <section id="season" hidden></section>
 <nav aria-label="스키장">{{nav}}</nav>

@@ -1,5 +1,6 @@
 """시연 영상을 찍는다. site/를 먼저 만들고 실행: python3 src/record.py (Playwright, ffmpeg 필요)
 기울기 센서 값은 여기서 흉내 내어 넣는다. 화면은 배포하는 페이지 그대로다."""
+import datetime
 import functools
 import http.server
 import subprocess
@@ -68,10 +69,12 @@ class Film:
 
 def play(film, base):
     film.app.click("#tilt")
-    film.say("AI가 초보에게 8번 권한 하이원,\n가장 완만한 곳이 11.2°입니다")
-    film.sweep(2.5, 3, 11.2); film.hold(2)
+    film.say("같은 레인보우를 AI 하나는 “초보자 연습”,\n다른 AI는 “최상급”이라고 했습니다")
+    film.sweep(1.2, 6, 10); film.hold(1.6)
+    film.say("깃발까지 기울여 보면\n29.7°입니다")
+    film.sweep(2.5, 10, 29.7); film.hold(2.4)
     film.say("폰을 기울이면 그 각도로 섭니다.\n선 하나가 슬로프 하나입니다")
-    film.sweep(2.5, 11.2, 30); film.sweep(2.5, 30, 13); film.hold(.6)
+    film.sweep(3, 29.7, 13); film.hold(.6)
     film.app.click("#mark")
     film.say("탈 수 있는 곳까지 정하면\n갈 곳을 다시 줄 세웁니다")
     film.app.evaluate("scrollTo({top: 0, behavior: 'instant'})"); film.hold(.5)
@@ -81,7 +84,13 @@ def play(film, base):
     film.scroll(1, "#next"); film.hold(2.5)
     film.app.click("#next li:last-child button:nth-child(2)")
     film.say("타 보고 적으면\n다음 슬로프로 넘어갑니다"); film.hold(3)
-    film.go(base + "index.html")
+    film.say("가는 날을 고르면\n전날 저녁 8시에 알려 줍니다")
+    film.scroll(.8, ".trip", 200)
+    film.app.fill("#tripday", (datetime.date.today() + datetime.timedelta(5)).isoformat()); film.hold(.6)
+    with film.page.expect_download():
+        film.app.click(".trip button")
+    film.hold(1.8)
+    film.go(base + "index.html"); film.hold(1.5)
     film.say("동네 언덕에 폰을 대면\n같은 기울기의 슬로프를 찾습니다")
     film.scroll(1, "#hillcard", 40)
     film.app.click("#measure")
@@ -120,7 +129,7 @@ def main():
         browser.close()
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", str(FPS), "-i", f"{folder}/%04d.jpg", "-c:v", "libx264", "-pix_fmt", "yuv420p",
                         "-crf", "20", "-r", "24", "-movflags", "+faststart", str(ROOT / "demo/demo.mp4")], check=True)
-        subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", "3.5", "-i", str(ROOT / "demo/demo.mp4"), "-frames:v", "1", "-q:v", "3", str(ROOT / "demo/poster.jpg")], check=True)
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", "7", "-i", str(ROOT / "demo/demo.mp4"), "-frames:v", "1", "-q:v", "3", str(ROOT / "demo/poster.jpg")], check=True)
         print(film.count / FPS, "초")
 
 

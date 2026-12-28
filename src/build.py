@@ -169,12 +169,13 @@ def beginner_strip(groups):
 
 
 def home_note(groups, claims):
-    return (contrast(groups, claims) + beginner_strip(groups)
-            + '<section><h2>“초보자 연습에 최적화”라던 레인보우</h2>'
+    return ('<section><h2>같은 레인보우를 두고 AI 답이 갈렸습니다</h2>'
             '<blockquote>“용평의 레인보우 슬로프도 초보자 연습에 최적화되어 있다고 알려져 있습니다.”<cite>Claude Haiku 5.5, 2026-11-08 주</cite></blockquote>'
+            '<blockquote>“‘레인보우’ 등 대한민국을 대표하는 웅장하고 스릴 넘치는 최상급 코스들이 있어”<cite>Gemini 3.5 Flash-Lite, 2026-11-15 주</cite></blockquote>'
             '<p>용평이 밝힌 최대 경사는 레인보우1이 29.7°, 레인보우4가 24.7°이고 난이도는 상급과 최상급입니다. 중급인 레인보우파라다이스만 14.6°입니다.</p>'
             '<div class="acts"><button data-stand="24.7">레인보우4에 서 보기</button></div>'
-            f'<p class="src">{source_line(claims)}. <a href="https://yongpyong.co.kr/kor/skiNboard/introduce.do">용평 공식 제원</a></p></section>')
+            f'<p class="src">{source_line(claims)}. <a href="https://yongpyong.co.kr/kor/skiNboard/introduce.do">용평 공식 제원</a></p></section>'
+            + contrast(groups, claims) + beginner_strip(groups))
 
 
 def map_url(resort):
@@ -204,18 +205,18 @@ def main():
     write_page(site, template, title="그 슬로프 몇 도야? 폰을 기울여 미리 서 보기", h1="폰을 기울이면, 그만큼 가파른 스키 슬로프가 나옵니다",
                desc=f"AI가 추천한 스키장 {len(groups)}곳, 슬로프 {total}개의 가장 가파른 100m를 휴대폰 기울기로 느껴 봅니다.",
                url=f"{SITE_URL}/", og=f"{SITE_URL}/og/home.png", nav=nav(""), rows=resort_rows(groups, claims), src=source_line(claims) + ". " + unlisted_line(claims), note=home_note(groups, claims), week=claims["week"], root="./", resort="",
-               hill=(ROOT / "src/hill.html").read_text(), aisrc=source_line(claims), first="그림을 위아래로 밀거나 폰을 기울이면 각도가 바뀝니다.", listhead=f"AI가 초보에게 많이 권한 순서, {len(CENTERS)}곳", aihead="이번 주 AI의 추천",
+               hill=(ROOT / "src/hill.html").read_text(), goal=(ROOT / "src/goal.html").read_text(), hilljump=f'<p class="hop"><a href="#hillcard">동네 언덕 재기</a><a href="{QUESTION_URL}">AI 답 출처: GenRank.com</a></p>', aisrc=source_line(claims), first="용평 레인보우를 AI 하나는 “초보자 연습에 최적화”, 다른 AI는 “최상급”이라고 했습니다. 누가 맞는지 깃발까지 기울여 보세요.", listhead=f"AI가 초보에게 많이 권한 순서, {len(CENTERS)}곳", aihead="이번 주 AI의 추천",
                aistatic=f"최근 10주 치 답은 {claims['answers']}개입니다.")
     for name, (slug, _, _) in CENTERS.items():
         write_page(site / slug, template, title=f"{name} 슬로프 몇 도야? 폰을 기울여 미리 서 보기", h1=f"폰을 기울이면, 그만큼 가파른 {name} 슬로프가 나옵니다",
                    desc=f"{name} 슬로프 {len(groups[name])}개의 가장 가파른 100m와, AI가 {particle(name)} 초보에게 권한 답을 나란히 봅니다.",
                    url=f"{SITE_URL}/{slug}/", og=f"{SITE_URL}/og/{slug}.png", nav=nav("../", name), rows=slope_rows(groups[name]),
                    src=source_line(claims), note=resort_note(name, groups[name], claims, official, load("missing.json")), week=claims["week"], root="../", resort=name,
-                   hill="", aisrc=source_line(claims), first="그림을 위아래로 밀거나 폰을 기울이면 그 각도의 슬로프 이름이 나옵니다.", listhead=f"{name} 슬로프, 완만한 순서", aihead=f"이번 주 AI가 본 {name}",
+                   hill="", goal="", hilljump="", aisrc=source_line(claims), first="그림을 위아래로 밀거나 폰을 기울이면 그 각도의 슬로프 이름이 나옵니다.", listhead=f"{name} 슬로프, 완만한 순서", aihead=f"이번 주 AI가 본 {name}",
                    aistatic=f'최근 10주 답 {claims["answers"]}개 중 {claims["resorts"][name]["named"]}개가 이름을 댔습니다.')
     if (ROOT / "og").exists():
         shutil.copytree(ROOT / "og", site / "og", dirs_exist_ok=True)
-    for name in ("style.css", "app.js", "common.js", "answers.js", "hill.js"):
+    for name in ("style.css", "app.js", "common.js", "answers.js", "hill.js", "trip.js"):
         shutil.copy(ROOT / "src" / name, site / name)
     shutil.copy(ROOT / "data/claims.json", site / "claims.json")
     shutil.copytree(ROOT / "demo", site / "demo", dirs_exist_ok=True)

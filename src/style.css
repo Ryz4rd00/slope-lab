@@ -17,6 +17,9 @@ a{color:inherit;text-underline-offset:3px}
 #fan .mine{stroke:var(--flag);stroke-width:4;stroke-dasharray:10 8;opacity:1}
 .l1{stroke:var(--easy)}.l2{stroke:var(--mid)}.l3{stroke:var(--hard)}.l4{stroke:var(--ink)}
 
+.hop{display:flex;gap:22px;margin:6px 0 0;font-size:15px}.hop a{padding:11px 0}
+#goal{transition:opacity .2s}
+#trip{margin:0 -18px;padding:12px 18px;background:var(--ink);color:#fff;font-weight:700}.trip{margin-top:20px}.trip p:empty{display:none}#next .trip p{margin:10px 0 0}
 #same{min-height:50px;margin:14px 0 12px;font-size:17px}
 .acts{display:flex;gap:8px;flex-wrap:wrap}
 button,.go{font:inherit;font-weight:700;min-height:48px;padding:10px 16px;border:2px solid var(--ink);border-radius:3px;background:none;color:inherit;cursor:pointer;text-decoration:none;display:inline-block}

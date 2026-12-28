@@ -1,6 +1,7 @@
 // 기울기, 내 한계, 탈 순서. 저장은 이 휴대폰의 localStorage에만 한다.
 import { $, HOME, MAX, NEAR, SENSOR_WAIT, deg, make, memory, planeTilt, resort, root } from './common.js';
 import { readAnswers } from './answers.js';
+import { drawTrip, tripForm } from './trip.js';
 import { closest, setUpHill, showMatch } from './hill.js';
 
 const rows = [...document.querySelectorAll('#list li')];
@@ -19,19 +20,20 @@ const mine = document.createElementNS('http://www.w3.org/2000/svg', 'path');
 mine.setAttribute('d', 'M0 0H1200'); mine.setAttribute('class', 'mine');
 
 const trees = [...document.querySelectorAll('#trees path')];
+const GOAL = 29.7; // 용평 레인보우1, 공식 최대 경사
 const under = (row, a) => row.dataset.all.split(',').filter(x => +x <= a).length;
 
 function show(a) {
   angle = Math.max(0, Math.min(MAX, a));
-  $('snow').setAttribute('transform', `translate(0 70) rotate(${angle})`);
+  ['snow', 'skier'].forEach(id => $(id).setAttribute('transform', `translate(0 70) rotate(${angle})`));
   $('deg').textContent = Math.round(angle) + '°'; $('hill').setAttribute('aria-valuenow', Math.round(angle));
   fan.forEach(f => f.path.classList.toggle('hit', Math.abs(f.a - angle) <= NEAR / 2));
   document.body.style.setProperty('--at', angle / MAX);
   trees.forEach(t => t.setAttribute('transform', `translate(${t.dataset.x} ${70 + t.dataset.x * Math.tan(angle * Math.PI / 180)})`)); // 나무는 언제나 똑바로 선다
   if (HOME) {
-    const like = closest(angle);
+    const like = closest(angle), there = Math.abs(angle - GOAL) <= NEAR;
     rows.forEach(r => r.querySelector('.can').textContent = `${under(r, angle)} / ${r.dataset.all.split(',').length}개`);
-    $('same').textContent = `${like.resort} ${like.name} 기울기입니다. 여기까지 탈 수 있으면 ${rows.length}곳에서 ${rows.reduce((n, r) => n + under(r, angle), 0)}개를 탑니다.`;
+    $('same').textContent = there ? `${deg(GOAL)}, 용평 레인보우1입니다. 가장 완만한 레인보우 파라다이스도 14.6° 중급이라 초보 연습용은 아닙니다.` : `${like.resort} ${like.name} 기울기입니다. 여기까지 탈 수 있으면 ${rows.length}곳에서 ${rows.reduce((n, r) => n + under(r, angle), 0)}개를 탑니다.`;
     return;
   }
   const near = slopes.filter(s => Math.abs(s.a - angle) <= NEAR);
@@ -73,7 +75,7 @@ function resortNext() {
   }));
   const map = document.querySelector('[data-map]').dataset;
   return [make('h2', { textContent: `${resort}에서 탈 순서, ${deg(limit)}까지` }), make('p', { textContent: `${slopes.length}개 중 ${inside.length}개가 내 한계 안에 있습니다. 완만한 곳부터 탑니다. 오늘 여는 슬로프는 스키장에서 확인하세요.` }), list,
-    make('div', { className: 'acts' }, shareButton(planOf(inside)), make('a', { className: 'go', href: map.map, target: '_blank', rel: 'noopener', textContent: '카카오맵 길찾기' }), ...(map.official ? [make('a', { className: 'go', href: map.official, target: '_blank', rel: 'noopener', textContent: '스키장 슬로프 안내' })] : []))];
+    make('div', { className: 'acts' }, shareButton(planOf(inside)), make('a', { className: 'go', href: map.map, target: '_blank', rel: 'noopener', textContent: '카카오맵 길찾기' }), ...(map.official ? [make('a', { className: 'go', href: map.official, target: '_blank', rel: 'noopener', textContent: '스키장 슬로프 안내' })] : [])), tripForm(resort, planOf(inside).map(s => `${s.name} ${s.text}`))];
 }
 function record(slope, ok, beyond) {
   const day = new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' });
@@ -134,7 +136,9 @@ document.querySelectorAll('[data-stand]').forEach(b => b.onclick = () => stand(+
 
 setUpHill(() => start(true));
 const friend = parseFloat(new URLSearchParams(location.search).get('friend'));
-show(friend > 0 && friend <= MAX ? friend : limit ?? 10); drawLimit();
+const hook = $('same').textContent;
+show(friend > 0 && friend <= MAX ? friend : limit ?? 10); drawLimit(); drawTrip();
+if (HOME && limit === null && !(friend > 0)) $('same').textContent = hook; // 처음 온 사람에게는 AI끼리 갈린 답부터
 if (friend > 0 && friend <= MAX) $('same').textContent = `친구는 ${deg(friend)}까지 탈 수 있다고 합니다. 폰을 기울여 같은 각도로 서 보세요.`;
 if (location.hash === '#next' && !$('next').hidden) $('next').scrollIntoView();
 readAnswers();
