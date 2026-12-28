@@ -5,18 +5,20 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap">
 <link rel="stylesheet" href="{{root}}style.css">
 </head><body data-root="{{root}}" data-resort="{{resort}}" data-week="{{week}}"><main>
-<header><h1>{{h1}}</h1></header>
+<div class="stage"><header><h1>{{h1}}</h1></header>
 <div id="hill" role="slider" tabindex="0" aria-label="기울기" aria-valuemin="0" aria-valuemax="40" aria-valuenow="10">
 <svg viewBox="0 0 560 300" preserveAspectRatio="xMinYMin slice" aria-hidden="true">
+<g id="trees" fill="#3d5a50"><path data-x="30" d="M0 4V-8M0-46l13 38h-26z"/><path data-x="66" d="M0 4V-6M0-34l10 28h-20z"/><path data-x="196" d="M0 4V-7M0-40l11 33h-22z"/></g>
 <g id="snow" transform="translate(0 70) rotate(10)"><path d="M-300 0H1200V1200H-300z" fill="#fff"/><path d="M-300 0H1200" stroke="#17212b" stroke-width="4"/>
 <g transform="translate(128 -51)" fill="none" stroke="#17212b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><circle cx="25" cy="7" r="4.5" fill="#17212b"/><path d="M23 15l-7 13 10 8-4 12M20 20l13 6M2 50h42"/></g></g>
 <g id="fan" transform="translate(0 70)"></g></svg><output id="deg">10°</output></div>
 <p id="same" aria-live="polite">{{first}}</p>
 <div class="acts"><button id="tilt">폰 기울여 보기</button><button id="mark">여기까지는 탈 수 있어요</button></div>
-<section id="next" aria-live="polite" hidden></section>
+</div><div class="rest"><section id="next" aria-live="polite" hidden></section>
+<section id="season" hidden></section>
 <nav aria-label="스키장">{{nav}}</nav>
 <h2 id="listhead">{{listhead}}</h2><p class="src">{{src}}</p><ol id="list">{{rows}}</ol>
-<section id="ai"><h2>{{aihead}}</h2><p id="aistate" role="status">{{aistatic}}</p></section>
+{{hill}}<section id="ai"><h2>{{aihead}}</h2><p id="aistate" role="status">{{aistatic}}</p><p id="since" hidden></p><p class="src">{{aisrc}}</p><noscript><p>자바스크립트가 꺼져 있어 기울기 그림이 움직이지 않습니다. 각도 목록과 AI 답 집계는 그대로 볼 수 있습니다.</p></noscript></section>
 {{note}}
 <footer>출처: <a href="https://www.genrank.com/ko-kr">GenRank.com</a>. 각도는 슬로프에서 가장 가파른 100m 기준입니다. ‘공식’은 스키장이 밝힌 최대 경사이고, ‘계산’은 지형 자료로 구한 값입니다. 공식값이 있는 37개와 견주면 계산값 33개가 5° 안에 들었고, 가장 크게는 9° 벌어졌습니다. 지도에 이름이 있는 슬로프만 셉니다. 눈 상태, 폭, 혼잡은 들어 있지 않으니 실제 난이도 표시를 먼저 따르세요.<br>슬로프 위치 © OpenStreetMap contributors(ODbL), 고도 Mapzen Terrain Tiles</footer>
-</main><script src="{{root}}app.js"></script></body></html>
+</div></main><script type="module" src="{{root}}app.js"></script></body></html>

@@ -10,7 +10,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE_URL = os.environ.get("SITE_URL", "http://localhost:8765").rstrip("/")
-QUESTION_URL = "https://www.genrank.com/ko-kr/q/sports-best-general-7"
+GENRANK = "https://www.genrank.com/ko-kr"
+QUESTION_URL = f"{GENRANK}/q/sports-best-general-7"
+# 질문 페이지에서 스키장 이름을 누르면 열리는 주소. 에덴밸리는 GenRank에 페이지가 없다(2026-12-28 확인)
+BRAND_PAGES = {"곤지암": "곤지암", "비발디파크": "비발디파크", "하이원": "하이원", "엘리시안 강촌": "엘리시안-강촌", "휘닉스": "휘닉스-파크",
+               "용평": "용평", "알펜시아": "알펜시아", "무주": "무주-덕유산-리조트", "오크밸리": "오크밸리"}
+RULER_MAX = 40
 CENTERS = {
     "곤지암": ("konjiam", 37.337, 127.294), "비발디파크": ("vivaldi", 37.645, 127.68),
     "하이원": ("high1", 37.205, 128.83), "엘리시안 강촌": ("elysian", 37.817, 127.588),
@@ -80,13 +85,24 @@ def ai_ranks(claims):
     return {r: 1 + sum(c > claims["resorts"][r]["beginner"] for c in counts) for r in CENTERS}
 
 
+def brand_link(resort, text):
+    page = BRAND_PAGES.get(resort)
+    return f'<a class="gen" href="{f"{GENRANK}/e/{urllib.parse.quote(page)}" if page else QUESTION_URL}">{text}</a>'
+
+
+def ruler(slopes):
+    """0도에서 40도까지의 자. 슬로프 하나가 눈금 하나다."""
+    return '<span class="rule">' + "".join(f'<s class="t{level_no(s["l"])}" style="left:{s["a"] / RULER_MAX * 100:.1f}%"></s>' for s in slopes) + "</span>"
+
+
 def resort_rows(groups, claims):
     ranks = ai_ranks(claims)
     out = ""
     for r in sorted(CENTERS, key=ranks.get):
         told, slopes = claims["resorts"][r]["beginner"], groups[r]
-        out += (f'<li data-all="{",".join(str(s["a"]) for s in slopes)}" data-levels="{"".join(str(level_no(s["l"])) for s in slopes)}" data-name="{r}" data-ai="{told}" data-airank="{ranks[r]}">'
-                f'<a href="{CENTERS[r][0]}/"><i class="rank">{ranks[r]}</i><b>{r}<small>AI가 초보에게 권한 답 {told}개</small></b><em class="can"></em></a></li>')
+        out += (f'<li data-all="{",".join(str(s["a"]) for s in slopes)}" data-names="{html.escape("|".join(s["n"] for s in slopes))}" data-levels="{"".join(str(level_no(s["l"])) for s in slopes)}" data-name="{r}" data-ai="{told}" data-airank="{ranks[r]}">'
+                f'<a class="row" href="{CENTERS[r][0]}/"><i class="rank">{ranks[r]}</i><b>{r}</b><em class="can"></em>{ruler(slopes)}</a>'
+                + brand_link(r, f"AI가 초보에게 권한 답 {told}개") + "</li>")
     return out
 
 
@@ -111,7 +127,7 @@ def resort_note(resort, slopes, claims, official, missing):
         fact += f'<p>{missing[resort]["text"]} <a href="{missing[resort]["source"]}">공식 슬로프 안내</a></p>'
     src = f' <a href="{official[resort]["source"]}">스키장 공식 제원</a>' if resort in official else ""
     return (f'<section data-map="{map_url(resort)}" data-official="{official.get(resort, {}).get("source") or missing.get(resort, {}).get("source", "")}"><h2>AI가 {resort}에 대해 한 말</h2>'
-            f'<p>답 {claims["answers"]}개 중 {claim["named"]}개가 {particle(resort)} 언급했고, {claim["beginner"]}개는 초보에게 맞다고 했습니다. 각도를 숫자로 말한 답은 {claims["with_angle"]}개입니다.</p>'
+            f'<p>답 {claims["answers"]}개 중 {claim["named"]}개가 {particle(resort)} 언급했고, {claim["beginner"]}개는 초보에게 맞다고 했습니다. 각도를 숫자로 말한 답은 {claims["with_angle"]}개입니다. {brand_link(resort, f"GenRank의 {resort} 페이지") if resort in BRAND_PAGES else ""}</p>'
             f'{said}{fact}<p class="src">{source_line(claims)}.{src}</p></section>')
 
 
@@ -188,18 +204,18 @@ def main():
     write_page(site, template, title="그 슬로프 몇 도야? 폰을 기울여 미리 서 보기", h1="폰을 기울이면, 그만큼 가파른 스키 슬로프가 나옵니다",
                desc=f"AI가 추천한 스키장 {len(groups)}곳, 슬로프 {total}개의 가장 가파른 100m를 휴대폰 기울기로 느껴 봅니다.",
                url=f"{SITE_URL}/", og=f"{SITE_URL}/og/home.png", nav=nav(""), rows=resort_rows(groups, claims), src=source_line(claims) + ". " + unlisted_line(claims), note=home_note(groups, claims), week=claims["week"], root="./", resort="",
-               first="그림을 위아래로 밀거나 폰을 기울이면 각도가 바뀝니다.", listhead=f"AI가 초보에게 많이 권한 순서, {len(CENTERS)}곳", aihead="이번 주 AI의 추천",
+               hill=(ROOT / "src/hill.html").read_text(), aisrc=source_line(claims), first="그림을 위아래로 밀거나 폰을 기울이면 각도가 바뀝니다.", listhead=f"AI가 초보에게 많이 권한 순서, {len(CENTERS)}곳", aihead="이번 주 AI의 추천",
                aistatic=f"최근 10주 치 답은 {claims['answers']}개입니다.")
     for name, (slug, _, _) in CENTERS.items():
         write_page(site / slug, template, title=f"{name} 슬로프 몇 도야? 폰을 기울여 미리 서 보기", h1=f"폰을 기울이면, 그만큼 가파른 {name} 슬로프가 나옵니다",
                    desc=f"{name} 슬로프 {len(groups[name])}개의 가장 가파른 100m와, AI가 {particle(name)} 초보에게 권한 답을 나란히 봅니다.",
                    url=f"{SITE_URL}/{slug}/", og=f"{SITE_URL}/og/{slug}.png", nav=nav("../", name), rows=slope_rows(groups[name]),
                    src=source_line(claims), note=resort_note(name, groups[name], claims, official, load("missing.json")), week=claims["week"], root="../", resort=name,
-                   first="그림을 위아래로 밀거나 폰을 기울이면 그 각도의 슬로프 이름이 나옵니다.", listhead=f"{name} 슬로프, 완만한 순서", aihead=f"이번 주 AI가 본 {name}",
+                   hill="", aisrc=source_line(claims), first="그림을 위아래로 밀거나 폰을 기울이면 그 각도의 슬로프 이름이 나옵니다.", listhead=f"{name} 슬로프, 완만한 순서", aihead=f"이번 주 AI가 본 {name}",
                    aistatic=f'최근 10주 답 {claims["answers"]}개 중 {claims["resorts"][name]["named"]}개가 이름을 댔습니다.')
     if (ROOT / "og").exists():
         shutil.copytree(ROOT / "og", site / "og", dirs_exist_ok=True)
-    for name in ("style.css", "app.js"):
+    for name in ("style.css", "app.js", "common.js", "answers.js", "hill.js"):
         shutil.copy(ROOT / "src" / name, site / name)
     shutil.copy(ROOT / "data/claims.json", site / "claims.json")
     shutil.copytree(ROOT / "demo", site / "demo", dirs_exist_ok=True)

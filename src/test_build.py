@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from claims import ANGLE, NAMES, beginner_line, weekly
 from genrank import is_fresh
-from build import CENTERS, ai_ranks, contrast, group_slopes, nearest_resort
+from build import CENTERS, ai_ranks, brand_link, contrast, group_slopes, nearest_resort, resort_rows
 
 
 class BuildTest(unittest.TestCase):
@@ -59,6 +59,20 @@ class RankTest(unittest.TestCase):
     def test_contrast_is_hidden_when_ai_pick_is_gentler(self):
         flat, steep = [{"n": "a", "a": 5.0, "o": True, "l": "초급"}], [{"n": "b", "a": 12.0, "o": True, "l": "초급"}]
         self.assertEqual(contrast({r: flat if r == "하이원" else steep for r in CENTERS}, self.claims(하이원=8)), "")
+
+
+class LinkTest(unittest.TestCase):
+    def test_resort_links_to_its_genrank_page(self):
+        self.assertIn('href="https://www.genrank.com/ko-kr/e/%EC%9A%A9%ED%8F%89"', brand_link("용평", "x"))
+
+    def test_resort_without_a_genrank_page_links_to_the_question(self):
+        self.assertIn("/ko-kr/q/sports-best-general-7", brand_link("에덴밸리", "x"))
+
+    def test_row_keeps_names_in_the_same_order_as_angles(self):
+        slopes = [{"n": "가&나", "a": 5.0, "o": True, "l": "초급"}, {"n": "다", "a": 12.0, "o": True, "l": "중급"}]
+        row = resort_rows({r: slopes for r in CENTERS}, {"resorts": {r: {"beginner": 0} for r in NAMES}})
+        self.assertIn('data-all="5.0,12.0"', row)
+        self.assertIn('data-names="가&amp;나|다"', row)
 
 
 class CacheTest(unittest.TestCase):
