@@ -1,6 +1,10 @@
+import os
+import tempfile
 import unittest
-from claims import ANGLE, beginner_line
-from build import group_slopes, nearest_resort
+from pathlib import Path
+from claims import ANGLE, NAMES, beginner_line, weekly
+from genrank import is_fresh
+from build import CENTERS, ai_ranks, contrast, group_slopes, nearest_resort
 
 
 class BuildTest(unittest.TestCase):
@@ -37,6 +41,34 @@ class ClaimTest(unittest.TestCase):
     def test_angle_pattern_needs_a_number(self):
         self.assertIsNone(ANGLE.search("경사가 완만합니다. 28면 100%"))
         self.assertTrue(ANGLE.search("평균 경사 12도 정도"))
+
+    def test_weekly_puts_latest_first(self):
+        got = weekly([("2026-12-13", "a", "용평"), ("2026-12-20", "a", "오크밸리는 초보에게 좋아요."), ("2026-12-20", "b", "용평")])
+        self.assertEqual([(w["week"], w["answers"]) for w in got], [("2026-12-20", 2), ("2026-12-13", 1)])
+        self.assertEqual((got[0]["beginner"]["오크밸리"], got[0]["named"]["용평"]), (1, 1))
+
+
+class RankTest(unittest.TestCase):
+    def claims(self, **told):
+        return {"answers": 6, "with_angle": 0, "first_week": "w", "week": "w", "resorts": {r: {"beginner": told.get(r, 0)} for r in NAMES}}
+
+    def test_same_count_shares_a_rank(self):
+        ranks = ai_ranks(self.claims(하이원=8, 오크밸리=8, 용평=1))
+        self.assertEqual((ranks["하이원"], ranks["오크밸리"], ranks["용평"]), (1, 1, 3))
+
+    def test_contrast_is_hidden_when_ai_pick_is_gentler(self):
+        flat, steep = [{"n": "a", "a": 5.0, "o": True, "l": "초급"}], [{"n": "b", "a": 12.0, "o": True, "l": "초급"}]
+        self.assertEqual(contrast({r: flat if r == "하이원" else steep for r in CENTERS}, self.claims(하이원=8)), "")
+
+
+class CacheTest(unittest.TestCase):
+    def test_old_latest_answer_is_read_again_but_past_weeks_are_kept(self):
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "x.json"
+            file.write_text("{}")
+            os.utime(file, (0, 0))
+            self.assertFalse(is_fresh(file, 3600))
+            self.assertTrue(is_fresh(file, None))
 
 
 unittest.main()

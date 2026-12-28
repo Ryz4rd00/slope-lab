@@ -5,6 +5,7 @@ import math
 import os
 import re
 import shutil
+import urllib.parse
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -63,17 +64,30 @@ def angle_text(slope):
     return f'{slope["a"]:.1f}°' if slope["o"] else f'약 {slope["a"]:.0f}°'
 
 
+def level_no(level):
+    return {"초": 1, "중": 2, "상": 3, "최": 4}.get(level[:1], 2)
+
+
 def slope_rows(slopes):
     return "".join(
-        f'<li data-a="{s["a"]}"><button><b>{html.escape(s["n"])}</b><span>{s["l"]}</span>'
+        f'<li data-a="{s["a"]}" data-level="{level_no(s["l"])}"><button><b>{html.escape(s["n"])}</b><span class="lv lv{level_no(s["l"])}">{s["l"]}</span>'
         f'<em>{angle_text(s)}</em><i>{"공식" if s["o"] else "계산"}</i></button></li>' for s in slopes)
 
 
+def ai_ranks(claims):
+    """초보에게 권한 답 수로 매긴 순위. 수가 같으면 순위도 같다."""
+    counts = [claims["resorts"][r]["beginner"] for r in CENTERS]
+    return {r: 1 + sum(c > claims["resorts"][r]["beginner"] for c in counts) for r in CENTERS}
+
+
 def resort_rows(groups, claims):
-    ordered = sorted(CENTERS, key=lambda r: -claims["resorts"][r]["beginner"])
-    return "".join(
-        f'<li data-all="{",".join(str(s["a"]) for s in groups[r])}"><a href="{CENTERS[r][0]}/"><b>{r}</b>'
-        f'<span>초보에게 권한 답 {claims["resorts"][r]["beginner"]}개</span><em class="can"></em></a></li>' for r in ordered)
+    ranks = ai_ranks(claims)
+    out = ""
+    for r in sorted(CENTERS, key=ranks.get):
+        told, slopes = claims["resorts"][r]["beginner"], groups[r]
+        out += (f'<li data-all="{",".join(str(s["a"]) for s in slopes)}" data-levels="{"".join(str(level_no(s["l"])) for s in slopes)}" data-name="{r}" data-ai="{told}" data-airank="{ranks[r]}">'
+                f'<a href="{CENTERS[r][0]}/"><i class="rank">{ranks[r]}</i><b>{r}<small>AI가 초보에게 권한 답 {told}개</small></b><em class="can"></em></a></li>')
+    return out
 
 
 def source_line(claims):
@@ -96,17 +110,60 @@ def resort_note(resort, slopes, claims, official, missing):
     if resort in missing:
         fact += f'<p>{missing[resort]["text"]} <a href="{missing[resort]["source"]}">공식 슬로프 안내</a></p>'
     src = f' <a href="{official[resort]["source"]}">스키장 공식 제원</a>' if resort in official else ""
-    return (f'<section><h2>AI가 {resort}에 대해 한 말</h2>'
+    return (f'<section data-map="{map_url(resort)}" data-official="{official.get(resort, {}).get("source") or missing.get(resort, {}).get("source", "")}"><h2>AI가 {resort}에 대해 한 말</h2>'
             f'<p>답 {claims["answers"]}개 중 {claim["named"]}개가 {particle(resort)} 언급했고, {claim["beginner"]}개는 초보에게 맞다고 했습니다. 각도를 숫자로 말한 답은 {claims["with_angle"]}개입니다.</p>'
             f'{said}{fact}<p class="src">{source_line(claims)}.{src}</p></section>')
 
 
+def unlisted_line(claims):
+    """슬로프 이름 자료가 없어 목록에서 뺀 곳도 AI 답에서는 셌다. 순위를 오해하지 않게 적는다."""
+    out = [f"{r} {c['beginner']}개" for r, c in claims["resorts"].items() if r not in CENTERS and c["beginner"]]
+    return f"목록에 없는 {', '.join(out)}도 있습니다. 지도에 슬로프 이름이 없어 뺐습니다." if out else "10주 치 답을 셌습니다."
+
+
+def contrast(groups, claims):
+    """초보에게 가장 많이 권한 곳과, 한 번도 권하지 않았는데 더 완만한 슬로프가 있는 곳."""
+    told = {r: claims["resorts"][r]["beginner"] for r in CENTERS}
+    top = max(CENTERS, key=lambda r: (told[r], groups[r][0]["a"]))
+    never = min((r for r in CENTERS if not told[r]), key=lambda r: groups[r][0]["a"], default=None)
+    if never is None or groups[never][0]["a"] >= groups[top][0]["a"]:
+        return ""
+    a, b = groups[top][0], groups[never][0]
+    return (f'<section><h2>AI가 {told[top]}번 권한 {top}, 가장 완만한 곳이 {angle_text(a)}</h2>'
+            f'<p>AI가 한 곳만 짚어 초보에게 권한 적이 없는 {never}에는 {b["n"]} {angle_text(b)}가 있습니다. AI 답 {claims["answers"]}개 중 슬로프 각도를 숫자로 말한 답은 {claims["with_angle"]}개라서, 답만 읽어서는 이 차이를 알 수 없습니다.</p>'
+            f'<div class="acts"><button data-stand="{a["a"]}">{top} {a["n"]}에 서 보기</button><button data-stand="{b["a"]}">{never} {b["n"]}에 서 보기</button></div>'
+            f'<p class="src">{source_line(claims)}</p></section>')
+
+
+STRIP_MAX = 24
+
+
+def beginner_strip(groups):
+    """스키장마다 초급이라고 부르는 슬로프의 각도를 한 자 위에 놓는다."""
+    marked = {r: [s for s in groups[r] if s["l"] == "초급"] for r in CENTERS}
+    every = sorted((s["a"], s["n"], r, s) for r in CENTERS for s in marked[r])
+    low, high = every[0], every[-1]
+    axis = "".join(f'<span style="left:{a / STRIP_MAX * 100:.1f}%">{a}°</span>' for a in (5, 10, 15, 20))
+    lines = "".join(f'<li><span>{r}</span><div>' + "".join(
+        f'<button style="left:{s["a"] / STRIP_MAX * 100:.1f}%" data-stand="{s["a"]}" aria-label="{r} {html.escape(s["n"])} {angle_text(s)}에 서 보기"></button>' for s in marked[r])
+        + "</div></li>" for r in sorted(CENTERS, key=lambda r: marked[r][0]["a"] if marked[r] else 99) if marked[r])
+    return (f'<section><h2>같은 ‘초급’인데 {angle_text(low[3])}부터 {angle_text(high[3])}까지</h2>'
+            f'<p>가장 완만한 초급은 {low[2]} {low[1]}, 가장 가파른 초급은 {high[2]} {high[1]}입니다. 점을 누르면 그 기울기로 섭니다.</p>'
+            f'<ul class="strip"><li class="ax"><span></span><div>{axis}</div></li>{lines}</ul></section>')
+
+
 def home_note(groups, claims):
-    return (f'<section><h2>AI는 “완만하다”고만 합니다</h2><p>AI 답 {claims["answers"]}개 중 슬로프 각도를 숫자로 말한 답은 {claims["with_angle"]}개였습니다.</p>'
+    return (contrast(groups, claims) + beginner_strip(groups)
+            + '<section><h2>“초보자 연습에 최적화”라던 레인보우</h2>'
             '<blockquote>“용평의 레인보우 슬로프도 초보자 연습에 최적화되어 있다고 알려져 있습니다.”<cite>Claude Haiku 5.5, 2026-11-08 주</cite></blockquote>'
-            '<p>용평이 밝힌 최대 경사는 레인보우1이 29.7°, 레인보우4가 24.7°이고 난이도는 상급과 최상급입니다. 중급인 레인보우파라다이스만 14.6°입니다. '
-            '<a href="./#24.7" class="try">레인보우4 기울기로 서 보기</a></p>'
+            '<p>용평이 밝힌 최대 경사는 레인보우1이 29.7°, 레인보우4가 24.7°이고 난이도는 상급과 최상급입니다. 중급인 레인보우파라다이스만 14.6°입니다.</p>'
+            '<div class="acts"><button data-stand="24.7">레인보우4에 서 보기</button></div>'
             f'<p class="src">{source_line(claims)}. <a href="https://yongpyong.co.kr/kor/skiNboard/introduce.do">용평 공식 제원</a></p></section>')
+
+
+def map_url(resort):
+    _, lat, lon = CENTERS[resort]
+    return html.escape(f"https://map.kakao.com/link/to/{urllib.parse.quote(resort + ' 스키장')},{lat},{lon}")
 
 
 def nav(prefix, current=None):
@@ -130,14 +187,21 @@ def main():
     site = ROOT / "site"
     write_page(site, template, title="그 슬로프 몇 도야? 폰을 기울여 미리 서 보기", h1="폰을 기울이면, 그만큼 가파른 스키 슬로프가 나옵니다",
                desc=f"AI가 추천한 스키장 {len(groups)}곳, 슬로프 {total}개의 가장 가파른 100m를 휴대폰 기울기로 느껴 봅니다.",
-               url=f"{SITE_URL}/", og=f"{SITE_URL}/og/home.png", nav=nav(""), rows=resort_rows(groups, claims), src=source_line(claims), note=home_note(groups, claims), week=claims["week"])
+               url=f"{SITE_URL}/", og=f"{SITE_URL}/og/home.png", nav=nav(""), rows=resort_rows(groups, claims), src=source_line(claims) + ". " + unlisted_line(claims), note=home_note(groups, claims), week=claims["week"], root="./", resort="",
+               first="그림을 위아래로 밀거나 폰을 기울이면 각도가 바뀝니다.", listhead=f"AI가 초보에게 많이 권한 순서, {len(CENTERS)}곳", aihead="이번 주 AI의 추천",
+               aistatic=f"최근 10주 치 답은 {claims['answers']}개입니다.")
     for name, (slug, _, _) in CENTERS.items():
         write_page(site / slug, template, title=f"{name} 슬로프 몇 도야? 폰을 기울여 미리 서 보기", h1=f"폰을 기울이면, 그만큼 가파른 {name} 슬로프가 나옵니다",
                    desc=f"{name} 슬로프 {len(groups[name])}개의 가장 가파른 100m와, AI가 {particle(name)} 초보에게 권한 답을 나란히 봅니다.",
                    url=f"{SITE_URL}/{slug}/", og=f"{SITE_URL}/og/{slug}.png", nav=nav("../", name), rows=slope_rows(groups[name]),
-                   src=source_line(claims), note=resort_note(name, groups[name], claims, official, load("missing.json")), week=claims["week"])
+                   src=source_line(claims), note=resort_note(name, groups[name], claims, official, load("missing.json")), week=claims["week"], root="../", resort=name,
+                   first="그림을 위아래로 밀거나 폰을 기울이면 그 각도의 슬로프 이름이 나옵니다.", listhead=f"{name} 슬로프, 완만한 순서", aihead=f"이번 주 AI가 본 {name}",
+                   aistatic=f'최근 10주 답 {claims["answers"]}개 중 {claims["resorts"][name]["named"]}개가 이름을 댔습니다.')
     if (ROOT / "og").exists():
         shutil.copytree(ROOT / "og", site / "og", dirs_exist_ok=True)
+    for name in ("style.css", "app.js"):
+        shutil.copy(ROOT / "src" / name, site / name)
+    shutil.copy(ROOT / "data/claims.json", site / "claims.json")
     shutil.copytree(ROOT / "demo", site / "demo", dirs_exist_ok=True)
     urls = [f"{SITE_URL}/"] + [f"{SITE_URL}/{c[0]}/" for c in CENTERS.values()]
     (site / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'

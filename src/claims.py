@@ -9,6 +9,7 @@ from genrank import get
 ROOT = Path(__file__).resolve().parent.parent
 SLUG = "sports-best-general-7"
 WEEKS = 10
+LATEST_MAX_AGE = 6 * 3600  # 새 주가 나왔는지 6시간마다 다시 읽는다
 QUOTE_MAX = 90
 SENTENCE_END = re.compile(r"[다요]\.?$")
 NAMES = {"곤지암": "곤지암", "비발디파크": "비발디", "하이원": "하이원", "엘리시안 강촌": "엘리시안|강촌",
@@ -31,7 +32,7 @@ def beginner_line(text, resort):
 
 
 def collect():
-    latest = get(f"/questions/{SLUG}/results")
+    latest = get(f"/questions/{SLUG}/results", max_age=LATEST_MAX_AGE)
     first = datetime.date.fromisoformat(latest["week_start"])
     answers = []
     for i in range(WEEKS):
@@ -41,6 +42,16 @@ def collect():
         answers += [(week, labels.get(r["model_id"], r["model_id"]), r["response_text"] or "")
                     for r in names["responses"] if r["status"] == "ok"]
     return first.isoformat(), answers
+
+
+def weekly(answers):
+    """주마다 스키장 이름을 댄 답과 초보에게 권한 답을 센다. 최근 주가 먼저 온다."""
+    out = []
+    for week in sorted({w for w, _, _ in answers}, reverse=True):
+        texts = [t for w, _, t in answers if w == week]
+        out.append({"week": week, "answers": len(texts), "named": {r: sum(r in named(t) for t in texts) for r in NAMES},
+                    "beginner": {r: sum(beginner_line(t, r) is not None for t in texts) for r in NAMES}})
+    return out
 
 
 def main():
@@ -54,7 +65,7 @@ def main():
                            "quote": {"week": quotable[0][0], "ai": quotable[0][1], "text": quotable[0][2]} if quotable else None}
     angles = [m.group(0) for _, _, t in answers for m in ANGLE.finditer(t)]
     out = {"week": week, "first_week": min(a[0] for a in answers), "answers": len(answers),
-           "with_angle": len(angles), "resorts": resorts}
+           "with_angle": len(angles), "resorts": resorts, "weekly": weekly(answers)}
     (ROOT / "data/claims.json").write_text(json.dumps(out, ensure_ascii=False, indent=1))
     print(week, len(answers), "angles", angles)
     for k, v in sorted(resorts.items(), key=lambda t: -t[1]["beginner"]):

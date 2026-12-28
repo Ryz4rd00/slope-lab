@@ -25,10 +25,15 @@ def api_key():
     return key
 
 
-def get(path, **params):
+def is_fresh(file, max_age):
+    return file.exists() and (max_age is None or time.time() - file.stat().st_mtime < max_age)
+
+
+def get(path, max_age=None, **params):
+    """max_age(초)를 주면 그보다 오래된 저장본은 버리고 다시 읽는다. 지난주 답은 바뀌지 않으므로 계속 쓴다."""
     url = f"{BASE}{path}?{urllib.parse.urlencode({'language': 'ko', **params})}"
     file = ROOT / "cache" / f"{hashlib.sha1(url.encode()).hexdigest()[:16]}.json"
-    if file.exists():
+    if is_fresh(file, max_age):
         return json.loads(file.read_text())
     request = urllib.request.Request(url, headers={"Authorization": f"Bearer {api_key()}", "User-Agent": "slope-lab/0.1"})
     try:
