@@ -138,6 +138,7 @@ def main():
                    src=source_line(claims), note=resort_note(name, groups[name], claims, official, load("missing.json")), week=claims["week"])
     if (ROOT / "og").exists():
         shutil.copytree(ROOT / "og", site / "og", dirs_exist_ok=True)
+    shutil.copytree(ROOT / "demo", site / "demo", dirs_exist_ok=True)
     urls = [f"{SITE_URL}/"] + [f"{SITE_URL}/{c[0]}/" for c in CENTERS.values()]
     (site / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
                                       + "".join(f"<url><loc>{u}</loc></url>" for u in urls) + "</urlset>")
