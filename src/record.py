@@ -1,4 +1,4 @@
-"""시연 영상을 찍는다. site/를 먼저 만들고 실행: python3 src/record.py (Playwright, ffmpeg 필요)
+"""시연 영상을 찍는다. 배포 주소로 site/를 먼저 만들고(SITE_URL=... python3 src/build.py) 실행: python3 src/record.py (Playwright, ffmpeg 필요)
 기울기 센서 값은 여기서 흉내 내어 넣는다. 화면은 배포하는 페이지 그대로다."""
 import datetime
 import functools
@@ -75,9 +75,9 @@ def play(film, base):
     film.sweep(2.5, 10, 29.7); film.hold(2.4)
     film.say("폰을 기울이면 그 각도로 섭니다.\n선 하나가 슬로프 하나입니다")
     film.sweep(3, 29.7, 13); film.hold(.6)
-    film.app.click("#mark")
-    film.say("탈 수 있는 곳까지 정하면\n갈 곳을 다시 줄 세웁니다")
-    film.app.evaluate("scrollTo({top: 0, behavior: 'instant'})"); film.hold(.5)
+    film.say("몇 도인지 몰라도\n타 본 슬로프를 고르면 됩니다")
+    film.app.select_option("#ridden", label="핑크, 13.0°")
+    film.app.wait_for_timeout(700); film.app.evaluate("scrollTo({top: 0, behavior: 'instant'})"); film.hold(2)
     film.scroll(1.5, "#listhead", 30); film.hold(3)
     film.go(base + "yongpyong/index.html")
     film.say("완만한 곳부터\n탈 순서를 짜 줍니다")
@@ -95,7 +95,9 @@ def play(film, base):
     film.scroll(1, "#hillcard", 40)
     film.app.click("#measure")
     film.hold(3.5, lambda t: film.tilt(6.4))
-    film.app.wait_for_timeout(100); film.hold(1)
+    while not film.app.is_visible("#place"):  # 찍는 속도와 상관없이 실제로 3초가 지나야 결과가 나온다
+        film.tilt(6.4); film.app.wait_for_timeout(100)
+    film.hold(1)
     film.app.fill("#place", "학교 앞 언덕"); film.hold(1)
     with film.page.expect_download() as got:
         film.app.click("#card")
@@ -120,7 +122,7 @@ def main():
     base = f"http://127.0.0.1:{server.server_port}/"
     with tempfile.TemporaryDirectory() as folder, sync_playwright() as tool:
         browser = tool.chromium.launch()
-        page = browser.new_page(viewport={"width": WIDTH, "height": HEIGHT}, device_scale_factor=2)
+        page = browser.new_page(viewport={"width": WIDTH, "height": HEIGHT}, device_scale_factor=2, has_touch=True)
         page.set_default_timeout(8000)
         page.add_init_script("if (window.DeviceOrientationEvent) DeviceOrientationEvent.requestPermission = async () => 'granted'")
         page.goto(base + "stage"); page.wait_for_timeout(800)

@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 from build import CENTERS, ROOT
 
 WIDTHS, TOUCH = (320, 390, 768, 1280), 44
-SMALL = f"""() => [...document.querySelectorAll('button, input, .go')].filter(e => e.offsetParent && e.getBoundingClientRect().height < {TOUCH}).map(e => e.textContent || e.id)"""
+SMALL = f"""() => [...document.querySelectorAll('button, input, select, .go')].filter(e => e.offsetParent && e.getBoundingClientRect().height < {TOUCH}).map(e => e.textContent || e.id)"""
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):

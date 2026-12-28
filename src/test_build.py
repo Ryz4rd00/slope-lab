@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from claims import ANGLE, NAMES, beginner_line, weekly
 from genrank import is_fresh
-from build import CENTERS, ai_ranks, brand_link, contrast, group_slopes, nearest_resort, resort_rows
+from build import CENTERS, ai_ranks, brand_link, contrast, group_slopes, nearest_resort, resort_rows, ridden_picker
 
 
 class BuildTest(unittest.TestCase):
@@ -73,6 +73,23 @@ class LinkTest(unittest.TestCase):
         row = resort_rows({r: slopes for r in CENTERS}, {"resorts": {r: {"beginner": 0} for r in NAMES}})
         self.assertIn('data-all="5.0,12.0"', row)
         self.assertIn('data-names="가&amp;나|다"', row)
+
+
+class PickerTest(unittest.TestCase):
+    slopes = [{"n": "가&나", "a": 6.4, "o": False, "l": "초급"}, {"n": "다", "a": 12.0, "o": True, "l": "중급"}]
+
+    def test_every_slope_can_be_picked_with_its_angle(self):
+        picker = ridden_picker({r: self.slopes for r in CENTERS})
+        self.assertEqual(picker.count("<optgroup"), len(CENTERS))
+        self.assertIn('<option value="6.4">가&amp;나, 약 6°</option><option value="12.0">다, 12.0°</option>', picker)
+
+    def test_first_timer_starts_at_the_gentlest_beginner_slope(self):
+        groups = {r: [{"n": "중", "a": 3.0, "o": True, "l": "중급"}, *self.slopes] for r in CENTERS}
+        self.assertIn('<option value="6.4">스키는 처음이에요</option>', ridden_picker(groups))
+
+    def test_row_tells_the_gentlest_slope_next_to_the_ai_count(self):
+        row = resort_rows({r: self.slopes for r in CENTERS}, {"resorts": {r: {"beginner": 0} for r in NAMES}})
+        self.assertIn("가장 완만한 곳 약 6°", row)
 
 
 class CacheTest(unittest.TestCase):

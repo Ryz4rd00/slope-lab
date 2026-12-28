@@ -18,13 +18,17 @@ a{color:inherit;text-underline-offset:3px}
 .l1{stroke:var(--easy)}.l2{stroke:var(--mid)}.l3{stroke:var(--hard)}.l4{stroke:var(--ink)}
 
 .hop{display:flex;gap:22px;margin:6px 0 0;font-size:15px}.hop a{padding:11px 0}
-#goal{transition:opacity .2s}
+#goal text{font:400 17px var(--sign);fill:var(--ink);stroke:#fff;stroke-width:5;paint-order:stroke;stroke-linejoin:round}
 #trip{margin:0 -18px;padding:12px 18px;background:var(--ink);color:#fff;font-weight:700}.trip{margin-top:20px}.trip p:empty{display:none}#next .trip p{margin:10px 0 0}
 #same{min-height:50px;margin:14px 0 12px;font-size:17px}
 .acts{display:flex;gap:8px;flex-wrap:wrap}
 button,.go{font:inherit;font-weight:700;min-height:48px;padding:10px 16px;border:2px solid var(--ink);border-radius:3px;background:none;color:inherit;cursor:pointer;text-decoration:none;display:inline-block}
 button:hover,.go:hover{background:#e3eaec}button:active,.go:active{transform:translateY(1px)}
-#mark,.go.main{background:var(--ink);color:#fff}#mark:hover,.go.main:hover{background:#2c3a47}
+/* 다음에 누를 단추만 진하다: 기울이기 전에는 기울이기, 한 번 기울인 뒤에는 정하기 */
+body:not(.moved) #tilt,.moved #mark,.go.main{background:var(--ink);color:#fff}body:not(.moved) #tilt:hover,.moved #mark:hover,.go.main:hover{background:#2c3a47}
+.drag{display:none}
+@media (hover:hover) and (pointer:fine){#tilt{display:none}#mark{background:var(--ink);color:#fff}#mark:hover{background:#2c3a47}.drag{display:inline}}
+.ridden{margin-top:20px}.ridden label{font-size:16px;color:var(--ink);margin-bottom:6px}select{font:inherit;font-weight:700;width:100%;min-height:48px;padding:10px 40px 10px 12px;border:2px solid var(--ink);border-radius:3px;color:inherit;appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='10'%3E%3Cpath d='M1 2l6 6 6-6' fill='none' stroke='%2317212b' stroke-width='2.5'/%3E%3C/svg%3E") no-repeat right 14px center}
 
 #next{margin:22px -18px 0;padding:20px 18px 22px;background:#fff;border-top:4px dashed var(--flag)}
 #next p{margin:0 0 14px}
@@ -44,7 +48,7 @@ nav a{white-space:nowrap;text-decoration:none;padding:11px 0}nav a[aria-current]
 #list :focus-visible{outline:3px solid var(--flag)}
 #list i,#list span{font-style:normal;font-size:14px;color:var(--soft)}#list em{font-style:normal;font-weight:700;text-align:right}
 #list .rank{font:400 21px/1 var(--sign);color:var(--ink)}
-.gen{font-size:14px;color:var(--soft)}#list .gen{display:inline-block;margin-left:40px;padding:8px 0 14px}
+.gen{font-size:14px;color:var(--soft)}#list .gen{display:inline-block;margin-left:40px;padding:8px 14px 14px 0}#list .low{display:inline-block}
 /* 각도 자: 눈금 하나가 슬로프 하나. 지금 기울기까지만 진하다 */
 #list .rule{grid-column:2/-1;position:relative;height:26px;border-bottom:2px solid var(--ink)}
 .rule s{position:absolute;bottom:0;width:3px;height:18px;margin-left:-1px;background:var(--easy)}.rule .t2{background:var(--mid)}.rule .t3{background:var(--hard)}.rule .t4{background:var(--ink)}

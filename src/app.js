@@ -7,7 +7,8 @@ import { closest, setUpHill, showMatch } from './hill.js';
 const rows = [...document.querySelectorAll('#list li')];
 const slopes = HOME ? [] : rows.map(r => ({ row: r, name: r.querySelector('b').textContent, a: +r.dataset.a, level: r.dataset.level, text: r.querySelector('em').textContent }));
 
-let angle = 10, limit = memory.read('slope-limit');
+const CALM = matchMedia('(prefers-reduced-motion:reduce)').matches, START = 10, OPENING_MS = 900;
+let angle = START, limit = memory.read('slope-limit');
 if (typeof limit !== 'number') limit = null;
 
 // 부채: 슬로프마다 실제 각도로 선을 하나씩 긋는다
@@ -32,7 +33,7 @@ function show(a) {
   trees.forEach(t => t.setAttribute('transform', `translate(${t.dataset.x} ${70 + t.dataset.x * Math.tan(angle * Math.PI / 180)})`)); // 나무는 언제나 똑바로 선다
   if (HOME) {
     const like = closest(angle), there = Math.abs(angle - GOAL) <= NEAR;
-    rows.forEach(r => r.querySelector('.can').textContent = `${under(r, angle)} / ${r.dataset.all.split(',').length}개`);
+    rows.forEach(r => r.querySelector('.can').textContent = `${Math.round(angle)}°까지 ${under(r, angle)} / ${r.dataset.all.split(',').length}개`);
     $('same').textContent = there ? `${deg(GOAL)}, 용평 레인보우1입니다. 가장 완만한 레인보우 파라다이스도 14.6° 중급이라 초보 연습용은 아닙니다.` : `${like.resort} ${like.name} 기울기입니다. 여기까지 탈 수 있으면 ${rows.length}곳에서 ${rows.reduce((n, r) => n + under(r, angle), 0)}개를 탑니다.`;
     return;
   }
@@ -40,7 +41,7 @@ function show(a) {
   slopes.forEach(s => s.row.classList.toggle('near', near.includes(s)));
   $('same').textContent = near.length ? `지금 이 기울기: ${near.slice(0, 4).map(s => s.name).join(', ')}${near.length > 4 ? ` 외 ${near.length - 4}개` : ''}` : '이 기울기의 슬로프는 여기 없습니다.';
 }
-function stand(a) { stop(); show(a); scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }) }
+function stand(a) { stop(); show(a); scrollTo({ top: 0, behavior: CALM ? 'auto' : 'smooth' }) }
 
 // 한계를 정한 뒤: 첫 화면은 AI 순서를 내 기울기 순서로 바꾸고, 스키장 화면은 탈 순서를 짠다
 function setLimit(a) { limit = Math.round(a * 10) / 10; const kept = memory.write('slope-limit', limit); drawLimit(); if (!kept) $('next').append(make('p', { textContent: '이 브라우저는 저장을 막아 두어, 창을 닫으면 한계가 지워집니다.' })) }
@@ -119,26 +120,41 @@ async function start(measure) {
   measuring = measure; still = null;
   try { const D = window.DeviceOrientationEvent; if (D?.requestPermission && await D.requestPermission() !== 'granted') throw new Error('denied') }
   catch { return noSensor('기울기 센서가 막혀 있습니다. 위 그림을 위아래로 밀어 주세요.') }
-  live = true; seen = false;
+  live = true; seen = false; if (!measure) moved();
   if (measure) $('measure').textContent = '그대로 3초 두세요'; else $('tilt').textContent = '이 각도에서 멈추기';
   addEventListener('deviceorientation', onTilt);
   setTimeout(() => { if (live && !seen) noSensor('이 기기에는 기울기 센서가 없습니다. 위 그림을 위아래로 밀어 주세요.') }, SENSOR_WAIT);
 }
+const moved = () => document.body.classList.add('moved');
 $('tilt').onclick = () => start(false);
 let from = null;
-$('hill').onpointerdown = e => { stop(); from = [e.clientY, angle]; $('hill').setPointerCapture(e.pointerId) };
+$('hill').onpointerdown = e => { stop(); moved(); from = [e.clientY, angle]; $('hill').setPointerCapture(e.pointerId) };
 $('hill').onpointermove = e => { if (from) show(from[1] + (e.clientY - from[0]) / 5) };
 $('hill').onpointerup = $('hill').onpointercancel = () => from = null;
-$('hill').onkeydown = e => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); stop(); show(angle + d) } };
-$('mark').onclick = () => { stop(); show(Math.round(angle * 10) / 10); setLimit(angle); $('next').scrollIntoView({ block: 'nearest', behavior: 'smooth' }) };
+$('hill').onkeydown = e => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); stop(); moved(); show(angle + d) } };
+function settle(a) { stop(); show(Math.round(a * 10) / 10); setLimit(angle); $('next').scrollIntoView({ block: 'nearest', behavior: CALM ? 'auto' : 'smooth' }) }
+$('mark').onclick = () => settle(angle);
+if (HOME) $('ridden').onchange = e => { if (e.target.value) settle(+e.target.value) };
 slopes.forEach(s => s.row.firstChild.onclick = () => stand(s.a));
 document.querySelectorAll('[data-stand]').forEach(b => b.onclick = () => stand(+b.dataset.stand));
 
+// 처음 열면 눈밭이 평지에서 10°까지 한 번 기운다. 누르거나 밀면 바로 그만둔다
+function opening() {
+  const began = performance.now(); let touched = false;
+  ['pointerdown', 'keydown'].forEach(type => addEventListener(type, () => touched = true, { once: true, capture: true }));
+  requestAnimationFrame(function frame(now) {
+    if (touched || live || limit !== null) return;
+    const t = Math.min(1, Math.max(0, now - began) / OPENING_MS);
+    show(START * (1 - (1 - t) ** 3)); $('same').replaceChildren(...hook);
+    if (t < 1) requestAnimationFrame(frame);
+  });
+}
+
 setUpHill(() => start(true));
 const friend = parseFloat(new URLSearchParams(location.search).get('friend'));
-const hook = $('same').textContent;
-show(friend > 0 && friend <= MAX ? friend : limit ?? 10); drawLimit(); drawTrip();
-if (HOME && limit === null && !(friend > 0)) $('same').textContent = hook; // 처음 온 사람에게는 AI끼리 갈린 답부터
+const hook = [...$('same').childNodes];
+show(friend > 0 && friend <= MAX ? friend : limit ?? START); drawLimit(); drawTrip();
+if (HOME && limit === null && !(friend > 0)) { $('same').replaceChildren(...hook); if (!CALM) opening() } // 처음 온 사람에게는 AI끼리 갈린 답부터
 if (friend > 0 && friend <= MAX) $('same').textContent = `친구는 ${deg(friend)}까지 탈 수 있다고 합니다. 폰을 기울여 같은 각도로 서 보세요.`;
 if (location.hash === '#next' && !$('next').hidden) $('next').scrollIntoView();
 readAnswers();

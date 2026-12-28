@@ -102,8 +102,18 @@ def resort_rows(groups, claims):
         told, slopes = claims["resorts"][r]["beginner"], groups[r]
         out += (f'<li data-all="{",".join(str(s["a"]) for s in slopes)}" data-names="{html.escape("|".join(s["n"] for s in slopes))}" data-levels="{"".join(str(level_no(s["l"])) for s in slopes)}" data-name="{r}" data-ai="{told}" data-airank="{ranks[r]}">'
                 f'<a class="row" href="{CENTERS[r][0]}/"><i class="rank">{ranks[r]}</i><b>{r}</b><em class="can"></em>{ruler(slopes)}</a>'
-                + brand_link(r, f"AI가 초보에게 권한 답 {told}개") + "</li>")
+                + brand_link(r, f"AI가 초보에게 권한 답 {told}개") + f'<span class="low">가장 완만한 곳 {angle_text(slopes[0])}</span></li>')
     return out
+
+
+def ridden_picker(groups):
+    """타 본 슬로프를 고르면 그 각도가 내 한계가 된다. 처음 타는 사람은 가장 완만한 초급에서 시작한다."""
+    first = min((easiest_beginner(s) for s in groups.values() if easiest_beginner(s)), key=lambda s: s["a"])
+    options = "".join(
+        f'<optgroup label="{r}">' + "".join(f'<option value="{s["a"]}">{html.escape(s["n"])}, {angle_text(s)}</option>' for s in slopes) + "</optgroup>"
+        for r, slopes in groups.items())
+    return ('<div class="ridden"><label for="ridden">타 본 곳 중 가장 어려웠던 슬로프</label><select id="ridden"><option value="">고르면 갈 곳을 다시 줄 세웁니다</option>'
+            f'<option value="{first["a"]}">스키는 처음이에요</option>{options}</select></div>')
 
 
 def source_line(claims):
@@ -205,14 +215,14 @@ def main():
     write_page(site, template, title="그 슬로프 몇 도야? 폰을 기울여 미리 서 보기", h1="폰을 기울이면, 그만큼 가파른 스키 슬로프가 나옵니다",
                desc=f"AI가 추천한 스키장 {len(groups)}곳, 슬로프 {total}개의 가장 가파른 100m를 휴대폰 기울기로 느껴 봅니다.",
                url=f"{SITE_URL}/", og=f"{SITE_URL}/og/home.png", nav=nav(""), rows=resort_rows(groups, claims), src=source_line(claims) + ". " + unlisted_line(claims), note=home_note(groups, claims), week=claims["week"], root="./", resort="",
-               hill=(ROOT / "src/hill.html").read_text(), goal=(ROOT / "src/goal.html").read_text(), hilljump=f'<p class="hop"><a href="#hillcard">동네 언덕 재기</a><a href="{QUESTION_URL}">AI 답 출처: GenRank.com</a></p>', aisrc=source_line(claims), first="용평 레인보우를 AI 하나는 “초보자 연습에 최적화”, 다른 AI는 “최상급”이라고 했습니다. 누가 맞는지 깃발까지 기울여 보세요.", listhead=f"AI가 초보에게 많이 권한 순서, {len(CENTERS)}곳", aihead="이번 주 AI의 추천",
+               picker=ridden_picker(groups), hill=(ROOT / "src/hill.html").read_text(), goal=(ROOT / "src/goal.html").read_text(), hilljump=f'<p class="hop"><a href="#hillcard">동네 언덕 재기</a><a href="{QUESTION_URL}">AI 답 출처: GenRank.com</a></p>', aisrc=source_line(claims), first="용평 레인보우를 AI 하나는 “초보자 연습에 최적화”, 다른 AI는 “최상급”이라고 했습니다. 누가 맞는지 깃발까지 기울여 보세요.<span class=drag> 그림을 위아래로 끌면 됩니다.</span>", listhead=f"AI가 초보에게 많이 권한 순서, {len(CENTERS)}곳", aihead="이번 주 AI의 추천",
                aistatic=f"최근 10주 치 답은 {claims['answers']}개입니다.")
     for name, (slug, _, _) in CENTERS.items():
         write_page(site / slug, template, title=f"{name} 슬로프 몇 도야? 폰을 기울여 미리 서 보기", h1=f"폰을 기울이면, 그만큼 가파른 {name} 슬로프가 나옵니다",
                    desc=f"{name} 슬로프 {len(groups[name])}개의 가장 가파른 100m와, AI가 {particle(name)} 초보에게 권한 답을 나란히 봅니다.",
                    url=f"{SITE_URL}/{slug}/", og=f"{SITE_URL}/og/{slug}.png", nav=nav("../", name), rows=slope_rows(groups[name]),
                    src=source_line(claims), note=resort_note(name, groups[name], claims, official, load("missing.json")), week=claims["week"], root="../", resort=name,
-                   hill="", goal="", hilljump="", aisrc=source_line(claims), first="그림을 위아래로 밀거나 폰을 기울이면 그 각도의 슬로프 이름이 나옵니다.", listhead=f"{name} 슬로프, 완만한 순서", aihead=f"이번 주 AI가 본 {name}",
+                   picker="", hill="", goal="", hilljump="", aisrc=source_line(claims), first="그림을 위아래로 밀거나 폰을 기울이면 그 각도의 슬로프 이름이 나옵니다.", listhead=f"{name} 슬로프, 완만한 순서", aihead=f"이번 주 AI가 본 {name}",
                    aistatic=f'최근 10주 답 {claims["answers"]}개 중 {claims["resorts"][name]["named"]}개가 이름을 댔습니다.')
     if (ROOT / "og").exists():
         shutil.copytree(ROOT / "og", site / "og", dirs_exist_ok=True)
