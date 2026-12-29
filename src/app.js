@@ -50,6 +50,14 @@ function drawLimit() {
   mine.setAttribute('transform', `rotate(${limit})`); $('fan').append(mine);
   $('next').hidden = false; $('next').replaceChildren(...(HOME ? homeNext() : resortNext()));
 }
+// 초보용 슬로프도 10° 안팎이라, 한계가 그보다 낮아도 10°로 센다
+const BEGINNER_ANGLE = 10;
+// AI가 초보에게 권한 답 가운데, 그 각도 안에 슬로프가 하나도 없는 스키장을 권한 답. 초급 슬로프가 지도에서 빠진 곳은 뺀다
+function outOfReach() {
+  const reach = Math.max(limit, BEGINNER_ANGLE), told = rows.filter(r => !('partial' in r.dataset)), sum = list => list.reduce((n, r) => n + +r.dataset.ai, 0);
+  const missed = sum(told.filter(r => !under(r, reach)));
+  return missed ? `AI가 초보에게 권한 ${sum(told)}번 중 ${missed}번은 ${deg(reach)} 안에 슬로프가 하나도 없는 스키장이었습니다. ` : '';
+}
 function homeNext() {
   const ranked = [...rows].sort((x, y) => under(y, limit) - under(x, limit) || Math.min(...x.dataset.all.split(',')) - Math.min(...y.dataset.all.split(',')));
   ranked.forEach((r, i) => { r.querySelector('.rank').textContent = i + 1; $('list').append(r) });
@@ -57,7 +65,7 @@ function homeNext() {
   const best = ranked[0], count = under(best, limit), name = best.dataset.name;
   const kids = [make('h2', { textContent: count ? `${deg(limit)}까지라면 ${name}부터` : `${deg(limit)} 안에 드는 슬로프가 없습니다` })];
   if (!count) return [...kids, make('p', { textContent: '그림을 조금 더 기울여 다시 정해 보세요.' })];
-  return [...kids, make('p', { textContent: `슬로프 ${count}개가 내 한계 안에 있습니다. AI 추천으로는 이 목록에서 ${best.dataset.airank}위였습니다. ` }, best.querySelector('.gen').cloneNode(true)),
+  return [...kids, make('p', { textContent: `내 한계 안에 슬로프가 ${count}개 있고, 첫 번에 탈 곳은 ${best.dataset.names.split('|')[0]}입니다. AI가 초보에게 권한 순서로는 ${best.dataset.airank}위인 곳입니다. ${outOfReach()}` }, best.querySelector('.gen').cloneNode(true)),
     make('div', { className: 'acts' }, make('a', { className: 'go main', href: best.querySelector('a').getAttribute('href') + '#next', textContent: `${name}에서 탈 순서 보기` }), shareButton())];
 }
 function planOf(inside) { return inside.length <= 3 ? inside : [inside[0], inside[Math.floor((inside.length - 1) / 2)], inside.at(-1)] }
@@ -125,16 +133,20 @@ async function start(measure) {
   addEventListener('deviceorientation', onTilt);
   setTimeout(() => { if (live && !seen) noSensor('이 기기에는 기울기 센서가 없습니다. 위 그림을 위아래로 밀어 주세요.') }, SENSOR_WAIT);
 }
-const moved = () => document.body.classList.add('moved');
+const chips = [...document.querySelectorAll('[data-limit]')];
+const press = chip => chips.forEach(c => c.setAttribute('aria-pressed', c === chip));
+// 다시 기울이면 정해 둔 급은 풀린다
+const moved = () => { document.body.classList.add('moved'); document.body.classList.remove('settled'); press(null) };
 $('tilt').onclick = () => start(false);
 let from = null;
 $('hill').onpointerdown = e => { stop(); moved(); from = [e.clientY, angle]; $('hill').setPointerCapture(e.pointerId) };
 $('hill').onpointermove = e => { if (from) show(from[1] + (e.clientY - from[0]) / 5) };
 $('hill').onpointerup = $('hill').onpointercancel = () => from = null;
 $('hill').onkeydown = e => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); stop(); moved(); show(angle + d) } };
-function settle(a) { stop(); show(Math.round(a * 10) / 10); setLimit(angle); $('next').scrollIntoView({ block: 'nearest', behavior: CALM ? 'auto' : 'smooth' }) }
+function settle(a) { stop(); document.body.classList.add('settled'); show(Math.round(a * 10) / 10); setLimit(angle); $('next').scrollIntoView({ block: 'nearest', behavior: CALM ? 'auto' : 'smooth' }) }
 $('mark').onclick = () => settle(angle);
-if (HOME) $('ridden').onchange = e => { if (e.target.value) settle(+e.target.value) };
+if (HOME) $('ridden').onchange = e => { if (e.target.value) moved(), settle(+e.target.value) };
+chips.forEach(b => b.onclick = () => { moved(); settle(+b.dataset.limit); press(b) });
 slopes.forEach(s => s.row.firstChild.onclick = () => stand(s.a));
 document.querySelectorAll('[data-stand]').forEach(b => b.onclick = () => stand(+b.dataset.stand));
 

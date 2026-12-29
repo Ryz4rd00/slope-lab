@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from claims import ANGLE, NAMES, beginner_line, weekly
 from genrank import is_fresh
-from build import CENTERS, ai_ranks, brand_link, contrast, group_slopes, nearest_resort, resort_rows, ridden_picker
+from build import CENTERS, ai_ranks, brand_link, contrast, group_slopes, nearest_resort, out_of_reach, resort_rows, ridden_picker
 
 
 class BuildTest(unittest.TestCase):
@@ -58,7 +58,16 @@ class RankTest(unittest.TestCase):
 
     def test_contrast_is_hidden_when_ai_pick_is_gentler(self):
         flat, steep = [{"n": "a", "a": 5.0, "o": True, "l": "초급"}], [{"n": "b", "a": 12.0, "o": True, "l": "초급"}]
-        self.assertEqual(contrast({r: flat if r == "하이원" else steep for r in CENTERS}, self.claims(하이원=8)), "")
+        self.assertEqual(contrast({r: flat if r == "하이원" else steep for r in CENTERS}, self.claims(하이원=8), {}), "")
+
+    def test_out_of_reach_counts_answers_for_resorts_without_a_slope_under_the_angle(self):
+        flat, steep = [{"n": "a", "a": 5.0, "o": True, "l": "초급"}], [{"n": "b", "a": 12.0, "o": True, "l": "초급"}]
+        groups = {r: flat if r == "오크밸리" else steep for r in CENTERS}
+        self.assertEqual(out_of_reach(groups, self.claims(하이원=8, 오크밸리=8, 곤지암=3), {}, 10), (11, 19, ["하이원", "곤지암"]))
+
+    def test_resort_with_a_beginner_slope_missing_from_the_map_is_not_counted(self):
+        groups = {r: [{"n": "b", "a": 12.0, "o": True, "l": "초급"}] for r in CENTERS}
+        self.assertEqual(out_of_reach(groups, self.claims(하이원=8, 곤지암=3), {"곤지암": {}}, 10), (8, 8, ["하이원"]))
 
 
 class LinkTest(unittest.TestCase):
@@ -70,7 +79,7 @@ class LinkTest(unittest.TestCase):
 
     def test_row_keeps_names_in_the_same_order_as_angles(self):
         slopes = [{"n": "가&나", "a": 5.0, "o": True, "l": "초급"}, {"n": "다", "a": 12.0, "o": True, "l": "중급"}]
-        row = resort_rows({r: slopes for r in CENTERS}, {"resorts": {r: {"beginner": 0} for r in NAMES}})
+        row = resort_rows({r: slopes for r in CENTERS}, {"resorts": {r: {"beginner": 0} for r in NAMES}}, {})
         self.assertIn('data-all="5.0,12.0"', row)
         self.assertIn('data-names="가&amp;나|다"', row)
 
@@ -85,10 +94,15 @@ class PickerTest(unittest.TestCase):
 
     def test_first_timer_starts_at_the_gentlest_beginner_slope(self):
         groups = {r: [{"n": "중", "a": 3.0, "o": True, "l": "중급"}, *self.slopes] for r in CENTERS}
-        self.assertIn('<option value="6.4">스키는 처음이에요</option>', ridden_picker(groups))
+        self.assertIn('<button data-limit="6.4">처음이에요</button>', ridden_picker(groups))
+
+    def test_level_buttons_use_the_middle_angle_of_that_level(self):
+        slopes = [{"n": str(a), "a": a, "o": True, "l": level} for a, level in ((6.0, "초급"), (10.0, "초급"), (14.0, "초급"), (16.0, "중급"), (20.0, "중급"), (30.0, "중급"))]
+        picker = ridden_picker({r: slopes for r in CENTERS})
+        self.assertIn('<button data-limit="10.0">초급은 타요</button><button data-limit="20.0">중급은 타요</button>', picker)
 
     def test_row_tells_the_gentlest_slope_next_to_the_ai_count(self):
-        row = resort_rows({r: self.slopes for r in CENTERS}, {"resorts": {r: {"beginner": 0} for r in NAMES}})
+        row = resort_rows({r: self.slopes for r in CENTERS}, {"resorts": {r: {"beginner": 0} for r in NAMES}}, {})
         self.assertIn("가장 완만한 곳 약 6°", row)
 
 

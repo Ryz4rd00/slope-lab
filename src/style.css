@@ -25,10 +25,10 @@ a{color:inherit;text-underline-offset:3px}
 button,.go{font:inherit;font-weight:700;min-height:48px;padding:10px 16px;border:2px solid var(--ink);border-radius:3px;background:none;color:inherit;cursor:pointer;text-decoration:none;display:inline-block}
 button:hover,.go:hover{background:#e3eaec}button:active,.go:active{transform:translateY(1px)}
 /* 다음에 누를 단추만 진하다: 기울이기 전에는 기울이기, 한 번 기울인 뒤에는 정하기 */
-body:not(.moved) #tilt,.moved #mark,.go.main{background:var(--ink);color:#fff}body:not(.moved) #tilt:hover,.moved #mark:hover,.go.main:hover{background:#2c3a47}
+body:not(.moved) #tilt,.moved:not(.settled) #mark,.go.main{background:var(--ink);color:#fff}body:not(.moved) #tilt:hover,.moved:not(.settled) #mark:hover,.go.main:hover{background:#2c3a47}
 .drag{display:none}
-@media (hover:hover) and (pointer:fine){#tilt{display:none}#mark{background:var(--ink);color:#fff}#mark:hover{background:#2c3a47}.drag{display:inline}}
-.ridden{margin-top:20px}.ridden label{font-size:16px;color:var(--ink);margin-bottom:6px}select{font:inherit;font-weight:700;width:100%;min-height:48px;padding:10px 40px 10px 12px;border:2px solid var(--ink);border-radius:3px;color:inherit;appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='10'%3E%3Cpath d='M1 2l6 6 6-6' fill='none' stroke='%2317212b' stroke-width='2.5'/%3E%3C/svg%3E") no-repeat right 14px center}
+@media (hover:hover) and (pointer:fine){#tilt{display:none}body:not(.settled) #mark{background:var(--ink);color:#fff}body:not(.settled) #mark:hover{background:#2c3a47}.drag{display:inline}}
+.ridden{margin-top:20px}.ridden p{margin:0 0 8px;font-weight:700}.levels{display:grid;grid-template-columns:repeat(3,1fr);margin-bottom:8px}.levels button{padding:10px 4px;background:#fff}.levels [aria-pressed=true]{border-color:var(--flag);box-shadow:inset 0 -4px var(--flag)}select{font:inherit;font-weight:700;width:100%;min-height:48px;padding:10px 40px 10px 12px;border:2px solid var(--ink);border-radius:3px;color:inherit;appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='10'%3E%3Cpath d='M1 2l6 6 6-6' fill='none' stroke='%2317212b' stroke-width='2.5'/%3E%3C/svg%3E") no-repeat right 14px center}
 
 #next{margin:22px -18px 0;padding:20px 18px 22px;background:#fff;border-top:4px dashed var(--flag)}
 #next p{margin:0 0 14px}

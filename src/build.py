@@ -5,6 +5,7 @@ import math
 import os
 import re
 import shutil
+import statistics
 import urllib.parse
 from pathlib import Path
 
@@ -95,25 +96,27 @@ def ruler(slopes):
     return '<span class="rule">' + "".join(f'<s class="t{level_no(s["l"])}" style="left:{s["a"] / RULER_MAX * 100:.1f}%"></s>' for s in slopes) + "</span>"
 
 
-def resort_rows(groups, claims):
+def resort_rows(groups, claims, missing):
     ranks = ai_ranks(claims)
     out = ""
     for r in sorted(CENTERS, key=ranks.get):
         told, slopes = claims["resorts"][r]["beginner"], groups[r]
-        out += (f'<li data-all="{",".join(str(s["a"]) for s in slopes)}" data-names="{html.escape("|".join(s["n"] for s in slopes))}" data-levels="{"".join(str(level_no(s["l"])) for s in slopes)}" data-name="{r}" data-ai="{told}" data-airank="{ranks[r]}">'
+        out += (f'<li data-all="{",".join(str(s["a"]) for s in slopes)}" data-names="{html.escape("|".join(s["n"] for s in slopes))}" data-levels="{"".join(str(level_no(s["l"])) for s in slopes)}" data-name="{r}" data-ai="{told}" data-airank="{ranks[r]}"{" data-partial" if r in missing else ""}>'
                 f'<a class="row" href="{CENTERS[r][0]}/"><i class="rank">{ranks[r]}</i><b>{r}</b><em class="can"></em>{ruler(slopes)}</a>'
                 + brand_link(r, f"AI가 초보에게 권한 답 {told}개") + f'<span class="low">가장 완만한 곳 {angle_text(slopes[0])}</span></li>')
     return out
 
 
 def ridden_picker(groups):
-    """타 본 슬로프를 고르면 그 각도가 내 한계가 된다. 처음 타는 사람은 가장 완만한 초급에서 시작한다."""
+    """타 본 슬로프를 고르면 그 각도가 내 한계가 된다. 처음 타는 사람은 가장 완만한 초급, 급만 아는 사람은 그 급 슬로프 각도의 가운데 값에서 시작한다."""
     first = min((easiest_beginner(s) for s in groups.values() if easiest_beginner(s)), key=lambda s: s["a"])
+    middle = {level: statistics.median(s["a"] for slopes in groups.values() for s in slopes if s["l"] == level) for level in ("초급", "중급")}
     options = "".join(
         f'<optgroup label="{r}">' + "".join(f'<option value="{s["a"]}">{html.escape(s["n"])}, {angle_text(s)}</option>' for s in slopes) + "</optgroup>"
         for r, slopes in groups.items())
-    return ('<div class="ridden"><label for="ridden">타 본 곳 중 가장 어려웠던 슬로프</label><select id="ridden"><option value="">고르면 갈 곳을 다시 줄 세웁니다</option>'
-            f'<option value="{first["a"]}">스키는 처음이에요</option>{options}</select></div>')
+    return ('<div class="ridden"><p id="asked">어디까지 타 봤나요? 누르면 갈 스키장이 나옵니다</p><div class="acts levels" role="group" aria-labelledby="asked">'
+            f'<button data-limit="{first["a"]}">처음이에요</button>' + "".join(f'<button data-limit="{a:.1f}">{level}은 타요</button>' for level, a in middle.items())
+            + f'</div><select id="ridden" aria-label="타 본 곳 중 가장 어려웠던 슬로프"><option value="">타 본 슬로프 이름으로 고르기</option>{options}</select></div>')
 
 
 def source_line(claims):
@@ -147,19 +150,28 @@ def unlisted_line(claims):
     return f"목록에 없는 {', '.join(out)}도 있습니다. 지도에 슬로프 이름이 없어 뺐습니다." if out else "10주 치 답을 셌습니다."
 
 
-def contrast(groups, claims):
-    """초보에게 가장 많이 권한 곳과, 한 번도 권하지 않았는데 더 완만한 슬로프가 있는 곳."""
-    told = {r: claims["resorts"][r]["beginner"] for r in CENTERS}
-    top = max(CENTERS, key=lambda r: (told[r], groups[r][0]["a"]))
-    never = min((r for r in CENTERS if not told[r]), key=lambda r: groups[r][0]["a"], default=None)
-    if never is None or groups[never][0]["a"] >= groups[top][0]["a"]:
-        return ""
-    a, b = groups[top][0], groups[never][0]
-    return (f'<section><h2>AI가 {told[top]}번 권한 {top}, 가장 완만한 곳이 {angle_text(a)}</h2>'
-            f'<p>AI가 한 곳만 짚어 초보에게 권한 적이 없는 {never}에는 {b["n"]} {angle_text(b)}가 있습니다. AI 답 {claims["answers"]}개 중 슬로프 각도를 숫자로 말한 답은 {claims["with_angle"]}개라서, 답만 읽어서는 이 차이를 알 수 없습니다.</p>'
-            f'<div class="acts"><button data-stand="{a["a"]}">{top} {a["n"]}에 서 보기</button><button data-stand="{b["a"]}">{never} {b["n"]}에 서 보기</button></div>'
-            f'<p class="src">{source_line(claims)}</p></section>')
+BEGINNER_ANGLE = 10
 
+def out_of_reach(groups, claims, missing, angle):
+    """초보에게 권한 답 가운데, 그 각도 안에 슬로프가 하나도 없는 스키장을 권한 답. 초급 슬로프가 지도에서 빠진 곳은 세지 않는다."""
+    told = {r: claims["resorts"][r]["beginner"] for r in CENTERS if r not in missing and claims["resorts"][r]["beginner"]}
+    without = sorted((r for r in told if groups[r][0]["a"] > angle), key=lambda r: -told[r])
+    return sum(told[r] for r in without), sum(told.values()), without
+
+def contrast(groups, claims, missing):
+    """AI가 초보에게 권했지만 완만한 슬로프가 없는 곳과, 한 번도 권하지 않았는데 완만한 슬로프가 있는 곳."""
+    count, total, without = out_of_reach(groups, claims, missing, BEGINNER_ANGLE)
+    told = {r: claims["resorts"][r]["beginner"] for r in CENTERS}
+    never = min((r for r in CENTERS if not told[r]), key=lambda r: groups[r][0]["a"], default=None)
+    if not without or never is None or groups[never][0]["a"] > BEGINNER_ANGLE:
+        return ""
+    a, b = groups[without[0]][0], groups[never][0]
+    listed = ", ".join(f"{r}({told[r]}번, 가장 완만한 곳이 {angle_text(groups[r][0])})" for r in without)
+    left_out = f" 초급 슬로프가 지도에 없는 {', '.join(missing)}은 세지 않았습니다." if missing else ""
+    return (f'<section id="reach"><h2>AI가 초보에게 권한 {total}번 중 {count}번은 {BEGINNER_ANGLE}° 안에 슬로프가 없는 스키장이었습니다</h2>'
+            f'<p>{listed}입니다. 반대로 AI가 한 곳만 짚어 초보에게 권한 적이 없는 {never}에는 {b["n"]} {angle_text(b)}가 있습니다. AI 답 {claims["answers"]}개 중 슬로프 각도를 숫자로 말한 답은 {claims["with_angle"]}개라서, 답만 읽어서는 이 차이를 알 수 없습니다.{left_out}</p>'
+            f'<div class="acts"><button data-stand="{a["a"]}">{without[0]} {a["n"]}에 서 보기</button><button data-stand="{b["a"]}">{never} {b["n"]}에 서 보기</button></div>'
+            f'<p class="src">{source_line(claims)}</p></section>')
 
 STRIP_MAX = 24
 
@@ -178,14 +190,14 @@ def beginner_strip(groups):
             f'<ul class="strip"><li class="ax"><span></span><div>{axis}</div></li>{lines}</ul></section>')
 
 
-def home_note(groups, claims):
+def home_note(groups, claims, missing):
     return ('<section><h2>같은 레인보우를 두고 AI 답이 갈렸습니다</h2>'
             '<blockquote>“용평의 레인보우 슬로프도 초보자 연습에 최적화되어 있다고 알려져 있습니다.”<cite>Claude Haiku 5.5, 2026-11-08 주</cite></blockquote>'
             '<blockquote>“‘레인보우’ 등 대한민국을 대표하는 웅장하고 스릴 넘치는 최상급 코스들이 있어”<cite>Gemini 3.5 Flash-Lite, 2026-11-15 주</cite></blockquote>'
             '<p>용평이 밝힌 최대 경사는 레인보우1이 29.7°, 레인보우4가 24.7°이고 난이도는 상급과 최상급입니다. 중급인 레인보우파라다이스만 14.6°입니다.</p>'
             '<div class="acts"><button data-stand="24.7">레인보우4에 서 보기</button></div>'
             f'<p class="src">{source_line(claims)}. <a href="https://yongpyong.co.kr/kor/skiNboard/introduce.do">용평 공식 제원</a></p></section>'
-            + contrast(groups, claims) + beginner_strip(groups))
+            + contrast(groups, claims, missing) + beginner_strip(groups))
 
 
 def map_url(resort):
@@ -208,20 +220,20 @@ def write_page(path, template, **values):
 
 
 def main():
-    official, claims, template = load("official.json"), load("claims.json"), (ROOT / "src/page.html").read_text()
+    official, claims, missing, template = load("official.json"), load("claims.json"), load("missing.json"), (ROOT / "src/page.html").read_text()
     groups = group_slopes(load("osm_slopes.json"), official, load("names.json"), load("levels.json"))
     total = sum(map(len, groups.values()))
     site = ROOT / "site"
     write_page(site, template, title="그 슬로프 몇 도야? 폰을 기울여 미리 서 보기", h1="폰을 기울이면, 그만큼 가파른 스키 슬로프가 나옵니다",
                desc=f"AI가 추천한 스키장 {len(groups)}곳, 슬로프 {total}개의 가장 가파른 100m를 휴대폰 기울기로 느껴 봅니다.",
-               url=f"{SITE_URL}/", og=f"{SITE_URL}/og/home.png", nav=nav(""), rows=resort_rows(groups, claims), src=source_line(claims) + ". " + unlisted_line(claims), note=home_note(groups, claims), week=claims["week"], root="./", resort="",
+               url=f"{SITE_URL}/", og=f"{SITE_URL}/og/home.png", nav=nav(""), rows=resort_rows(groups, claims, missing), src=source_line(claims) + ". " + unlisted_line(claims), note=home_note(groups, claims, missing), week=claims["week"], root="./", resort="",
                picker=ridden_picker(groups), hill=(ROOT / "src/hill.html").read_text(), goal=(ROOT / "src/goal.html").read_text(), hilljump=f'<p class="hop"><a href="#hillcard">동네 언덕 재기</a><a href="{QUESTION_URL}">AI 답 출처: GenRank.com</a></p>', aisrc=source_line(claims), first="용평 레인보우를 AI 하나는 “초보자 연습에 최적화”, 다른 AI는 “최상급”이라고 했습니다. 누가 맞는지 깃발까지 기울여 보세요.<span class=drag> 그림을 위아래로 끌면 됩니다.</span>", listhead=f"AI가 초보에게 많이 권한 순서, {len(CENTERS)}곳", aihead="이번 주 AI의 추천",
                aistatic=f"최근 10주 치 답은 {claims['answers']}개입니다.")
     for name, (slug, _, _) in CENTERS.items():
         write_page(site / slug, template, title=f"{name} 슬로프 몇 도야? 폰을 기울여 미리 서 보기", h1=f"폰을 기울이면, 그만큼 가파른 {name} 슬로프가 나옵니다",
                    desc=f"{name} 슬로프 {len(groups[name])}개의 가장 가파른 100m와, AI가 {particle(name)} 초보에게 권한 답을 나란히 봅니다.",
                    url=f"{SITE_URL}/{slug}/", og=f"{SITE_URL}/og/{slug}.png", nav=nav("../", name), rows=slope_rows(groups[name]),
-                   src=source_line(claims), note=resort_note(name, groups[name], claims, official, load("missing.json")), week=claims["week"], root="../", resort=name,
+                   src=source_line(claims), note=resort_note(name, groups[name], claims, official, missing), week=claims["week"], root="../", resort=name,
                    picker="", hill="", goal="", hilljump="", aisrc=source_line(claims), first="그림을 위아래로 밀거나 폰을 기울이면 그 각도의 슬로프 이름이 나옵니다.", listhead=f"{name} 슬로프, 완만한 순서", aihead=f"이번 주 AI가 본 {name}",
                    aistatic=f'최근 10주 답 {claims["answers"]}개 중 {claims["resorts"][name]["named"]}개가 이름을 댔습니다.')
     if (ROOT / "og").exists():
