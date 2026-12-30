@@ -3,6 +3,13 @@ export const $ = id => document.getElementById(id);
 export const { root, resort } = document.body.dataset;
 export const HOME = !resort, MAX = 40, NEAR = 1, SENSOR_WAIT = 1500;
 export const deg = a => `${Math.round(a * 10) / 10}°`;
+// 매일 지나는 경사의 법정 상한. 어떤 각도든 이 가운데 가장 가까운 것에 견준다
+export const everyday = JSON.parse($('everyday-data').textContent);
+export const nearestEveryday = a => everyday.reduce((best, e) => Math.abs(e.a - a) < Math.abs(best.a - a) ? e : best);
+export function compare(a) {
+  const like = nearestEveryday(a), gap = a - like.a;
+  return Math.abs(gap) <= NEAR ? `${like.n}만큼 가파릅니다` : `${like.n}보다 ${deg(Math.abs(gap))} ${gap > 0 ? '가파릅니다' : '완만합니다'}`;
+}
 export const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids); return el };
 
 export const memory = {

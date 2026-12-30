@@ -122,15 +122,21 @@ def ridden_picker(groups):
 QUIZ_SIZE = 3
 
 
+def rainbow_note(slopes):
+    """AI는 '레인보우'라고만 했다. 이름이 같은 슬로프 가운데 가장 가파른 곳을 물었다고 밝힌다."""
+    gentle = min((s for s in slopes if s["n"].startswith("레인보우")), key=lambda s: s["a"])
+    return f'레인보우 가운데 가장 가파른 곳이고, 가장 완만한 {gentle["n"]}는 {angle_text(gentle)}입니다.' if gentle["n"] != "레인보우1" else ""
+
+
 def quiz_items(groups, claims, missing):
     """첫 화면 문제. AI가 초보에게 권하며 한 말을 그대로 보여 주고, 그 슬로프의 실제 각도를 답으로 둔다."""
-    def item(resort, slope, ask):
+    def item(resort, slope, ask, more=""):
         quote = claims["resorts"][resort]["quote"]
         return {"name": f'{resort} {slope["n"]}', "ask": ask, "quote": quote["text"], "ai": f'{quote["ai"]}, {quote["week"]} 주',
-                "a": slope["a"], "text": angle_text(slope), "how": "스키장 공식 최대 경사" if slope["o"] else "지도와 고도로 계산한 값", "level": slope["l"]}
+                "a": slope["a"], "text": angle_text(slope), "how": "스키장 공식 최대 경사" if slope["o"] else "지도와 고도로 계산한 값", "level": slope["l"], "more": more}
     told = claims["resorts"]
     rainbow = next((s for s in groups["용평"] if s["n"] == "레인보우1"), None)
-    first = [item("용평", rainbow, "용평 레인보우1은")] if rainbow and "레인보우" in (told["용평"]["quote"] or {}).get("text", "") else []
+    first = [item("용평", rainbow, "용평 레인보우1은", rainbow_note(groups["용평"]))] if rainbow and "레인보우" in (told["용평"]["quote"] or {}).get("text", "") else []
     others = sorted((r for r in CENTERS if r != "용평" and r not in missing and told[r]["beginner"] and told[r]["quote"] and groups[r]), key=lambda r: -told[r]["beginner"])
     return first + [item(r, groups[r][0], f'{r}에서 가장 완만한 {groups[r][0]["n"]} 슬로프는') for r in others[:QUIZ_SIZE - len(first)]]
 
@@ -142,7 +148,7 @@ def quiz_data(items, claims):
 
 def first_question(items):
     q = items[0]
-    return f'<span class="ai">AI가 한 말: “{html.escape(q["quote"])}” <cite>{html.escape(q["ai"])}</cite></span><b>{html.escape(q["ask"])} 몇 도일까요? 기울여서 맞혀 보세요.</b>'
+    return f'<span class="ai">AI가 한 말: “{html.escape(q["quote"])}” <cite>{html.escape(q["ai"])}</cite></span><b>{html.escape(q["ask"])} 어디만큼 가파를까요?</b>'
 
 
 def source_line(claims):
@@ -216,14 +222,25 @@ def beginner_strip(groups):
             f'<ul class="strip"><li class="ax"><span></span><div>{axis}</div></li>{lines}</ul></section>')
 
 
-def home_note(groups, claims, missing):
-    return ('<section><h2>같은 레인보우를 두고 AI 답이 갈렸습니다</h2>'
+def home_note(groups, claims, missing, everyday):
+    return (everyday_note(groups, everyday) + '<section><h2>같은 레인보우를 두고 AI 답이 갈렸습니다</h2>'
             '<blockquote>“용평의 레인보우 슬로프도 초보자 연습에 최적화되어 있다고 알려져 있습니다.”<cite>Claude Haiku 5.5, 2026-11-08 주</cite></blockquote>'
             '<blockquote>“‘레인보우’ 등 대한민국을 대표하는 웅장하고 스릴 넘치는 최상급 코스들이 있어”<cite>Gemini 3.5 Flash-Lite, 2026-11-15 주</cite></blockquote>'
             '<p>용평이 밝힌 최대 경사는 레인보우1이 29.7°, 레인보우4가 24.7°이고 난이도는 상급과 최상급입니다. 중급인 레인보우파라다이스만 14.6°입니다.</p>'
             '<div class="acts"><button data-stand="24.7">레인보우4에 서 보기</button></div>'
             f'<p class="src">{source_line(claims)}. <a href="https://yongpyong.co.kr/kor/skiNboard/introduce.do">용평 공식 제원</a></p></section>'
             + contrast(groups, claims, missing) + beginner_strip(groups))
+
+
+def everyday_note(groups, everyday):
+    """매일 지나는 경사의 법정 상한 안에 슬로프가 몇 개 드는지 센다."""
+    every = sorted((s["a"], r, s["n"]) for r in CENTERS for s in groups[r])
+    escalator = next(e for e in everyday if e["id"] == "escalator")
+    over = [f"{r} {n}" for a, r, n in every if a > escalator["a"]]
+    lines = "".join(f'<li><b>{e["n"]}</b><em>{e["a"]:.1f}°</em><small>이보다 완만한 슬로프 {sum(a <= e["a"] for a, _, _ in every)}개. {e["rule"]}(<a href="{e["source"]}">{e["law"]}</a>)</small></li>' for e in everyday)
+    return (f'<section id="everyday"><h2>스키 슬로프 {len(every)}개 중 {len(every) - len(over)}개는 에스컬레이터보다 완만합니다</h2>'
+            f'<p>더 가파른 곳은 {", ".join(over)}뿐입니다. AI가 초보자 연습용이라고 한 용평 레인보우는 가장 가파른 곳이 29.7°라서 에스컬레이터와 0.3° 차이입니다.</p>'
+            f'<ul class="log">{lines}</ul><p class="src">법으로 정한 가장 가파른 값입니다. 실제로 지나는 곳은 이보다 완만할 수 있습니다.</p></section>')
 
 
 def map_url(resort):
@@ -248,11 +265,12 @@ def write_page(path, template, **values):
 def main():
     official, claims, missing, template = load("official.json"), load("claims.json"), load("missing.json"), (ROOT / "src/page.html").read_text()
     groups = group_slopes(load("osm_slopes.json"), official, load("names.json"), load("levels.json"))
-    total = sum(map(len, groups.values()))
+    total, everyday = sum(map(len, groups.values())), load("everyday.json")
+    template = template.replace("{{everyday}}", json.dumps([{k: e[k] for k in ("id", "n", "a")} for e in everyday], ensure_ascii=False))
     site, items = ROOT / "site", quiz_items(groups, claims, missing)
-    write_page(site, template, title="그 슬로프 몇 도야? 폰을 기울여 미리 서 보기", h1="폰을 기울이면, 그만큼 가파른 스키 슬로프가 나옵니다",
-               desc=f"AI가 추천한 스키장 {len(groups)}곳, 슬로프 {total}개의 가장 가파른 100m를 휴대폰 기울기로 느껴 봅니다.",
-               url=f"{SITE_URL}/", og=f"{SITE_URL}/og/home.png", nav=nav(""), rows=resort_rows(groups, claims, missing), src=source_line(claims) + ". " + unlisted_line(claims), note=home_note(groups, claims, missing), week=claims["week"], root="./", resort="",
+    write_page(site, template, title="그 슬로프 몇 도야? 에스컬레이터와 견줘 보기", h1="그 슬로프, 에스컬레이터보다 가파를까?",
+               desc=f"AI가 추천한 스키장 {len(groups)}곳, 슬로프 {total}개를 에스컬레이터, 지하주차장 내리막, 계단과 견줍니다. 폰을 기울이면 그 각도로 서 볼 수 있습니다.",
+               url=f"{SITE_URL}/", og=f"{SITE_URL}/og/home.png", nav=nav(""), rows=resort_rows(groups, claims, missing), src=source_line(claims) + ". " + unlisted_line(claims), note=home_note(groups, claims, missing, everyday), week=claims["week"], root="./", resort="",
                picker=ridden_picker(groups), hill=(ROOT / "src/hill.html").read_text(), goal=(ROOT / "src/goal.html").read_text(), hilljump=f'<p class="hop"><a href="#hillcard">동네 언덕 재기</a><a href="{QUESTION_URL}">AI 답 출처: GenRank.com</a></p>', aisrc=source_line(claims), first=first_question(items), quiz=quiz_data(items, claims), listhead=f"AI가 초보에게 많이 권한 순서, {len(CENTERS)}곳", aihead="이번 주 AI의 추천",
                aistatic=f"최근 10주 치 답은 {claims['answers']}개입니다.")
     for name, (slug, _, _) in CENTERS.items():

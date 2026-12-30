@@ -1,5 +1,5 @@
 // 기울기, 내 한계, 탈 순서. 저장은 이 휴대폰의 localStorage에만 한다.
-import { $, HOME, MAX, NEAR, SENSOR_WAIT, deg, make, memory, planeTilt, resort, root, send } from './common.js';
+import { $, HOME, MAX, NEAR, SENSOR_WAIT, compare, deg, make, memory, planeTilt, resort, root, send } from './common.js';
 import { readAnswers } from './answers.js';
 import { drawTrip, tripForm } from './trip.js';
 import { setFlag, setUpQuiz } from './quiz.js';
@@ -30,7 +30,7 @@ const under = (row, a) => row.dataset.all.split(',').filter(x => +x <= a).length
 function show(a) {
   angle = Math.max(0, Math.min(MAX, a));
   ['snow', 'skier'].forEach(id => $(id).setAttribute('transform', `translate(0 70) rotate(${angle})`));
-  $('deg').textContent = Math.round(angle) + '°'; $('hill').setAttribute('aria-valuenow', Math.round(angle));
+  $('deg').textContent = quiz?.on() && !quiz.told() ? '?°' : Math.round(angle) + '°'; $('hill').setAttribute('aria-valuenow', Math.round(angle));
   fan.forEach(f => f.path.classList.toggle('hit', Math.abs(f.a - angle) <= NEAR / 2));
   document.body.style.setProperty('--at', angle / MAX);
   trees.forEach(t => t.setAttribute('transform', `translate(${t.dataset.x} ${70 + t.dataset.x * Math.tan(angle * Math.PI / 180)})`)); // 나무는 언제나 똑바로 선다
@@ -38,7 +38,7 @@ function show(a) {
     if (quiz?.on()) return; // 문제를 푸는 동안에는 답을 흘리지 않는다
     const like = closest(angle), there = Math.abs(angle - GOAL) <= NEAR;
     rows.forEach(r => r.querySelector('.can').textContent = `${Math.round(angle)}°까지 ${under(r, angle)} / ${r.dataset.all.split(',').length}개`);
-    $('same').textContent = there ? `${deg(GOAL)}, 용평 레인보우1입니다. 가장 완만한 레인보우 파라다이스도 14.6° 중급이라 초보 연습용은 아닙니다.` : `${like.resort} ${like.name} 기울기입니다. 여기까지 탈 수 있으면 ${rows.length}곳에서 ${rows.reduce((n, r) => n + under(r, angle), 0)}개를 탑니다.`;
+    $('same').textContent = there ? `${deg(GOAL)}, 용평 레인보우1입니다. 가장 완만한 레인보우 파라다이스도 14.6° 중급이라 초보 연습용은 아닙니다.` : `${compare(angle)}. ${like.resort} ${like.name} 기울기이고, 여기까지 탈 수 있으면 ${rows.length}곳에서 ${rows.reduce((n, r) => n + under(r, angle), 0)}개를 탑니다.`;
     return;
   }
   const near = slopes.filter(s => Math.abs(s.a - angle) <= NEAR);
@@ -69,7 +69,7 @@ function homeNext() {
   const best = ranked[0], count = under(best, limit), name = best.dataset.name;
   const kids = [make('h2', { textContent: count ? `${deg(limit)}까지라면 ${name}부터` : `${deg(limit)} 안에 드는 슬로프가 없습니다` })];
   if (!count) return [...kids, make('p', { textContent: '그림을 조금 더 기울여 다시 정해 보세요.' })];
-  return [...kids, make('p', { textContent: `내 한계 안에 슬로프가 ${count}개 있고, 첫 번에 탈 곳은 ${best.dataset.names.split('|')[0]}입니다. AI가 초보에게 권한 순서로는 ${best.dataset.airank}위인 곳입니다. ${outOfReach()}` }, best.querySelector('.gen').cloneNode(true)),
+  return [...kids, make('p', { textContent: `${deg(limit)}는 ${compare(limit)}. 내 한계 안에 슬로프가 ${count}개 있고, 첫 번에 탈 곳은 ${best.dataset.names.split('|')[0]}입니다. AI가 초보에게 권한 순서로는 ${best.dataset.airank}위인 곳입니다. ${outOfReach()}` }, best.querySelector('.gen').cloneNode(true)),
     make('div', { className: 'acts' }, make('a', { className: 'go main', href: best.querySelector('a').getAttribute('href') + '#next', textContent: `${name}에서 탈 순서 보기` }), shareButton())];
 }
 function planOf(inside) { return inside.length <= 3 ? inside : [inside[0], inside[Math.floor((inside.length - 1) / 2)], inside.at(-1)] }
@@ -104,7 +104,7 @@ function shareButton(plan) {
   const button = make('button', { textContent: '친구에게 보내기' });
   button.onclick = () => {
     const url = `${location.origin}${location.pathname}?friend=${limit}`;
-    const text = plan ? `${resort}에서 이 순서로 타자: ${plan.map(s => `${s.name} ${s.text}`).join(', ')}` : `나는 ${deg(limit)}까지 탈 수 있어. 폰을 기울여서 서 봐.`;
+    const text = plan ? `${resort}에서 이 순서로 타자: ${plan.map(s => `${s.name} ${s.text}`).join(', ')}` : `나는 ${deg(limit)}까지 탈 수 있어. ${compare(limit)}. 너는?`;
     send(button, text, url);
   };
   return button;
@@ -144,10 +144,10 @@ const press = chip => chips.forEach(c => c.setAttribute('aria-pressed', c === ch
 const moved = () => { document.body.classList.add('moved'); document.body.classList.remove('settled'); press(null) };
 $('tilt').onclick = () => start(false);
 let from = null;
-$('hill').onpointerdown = e => { if (quiz?.told()) return; stop(); moved(); from = [e.clientY, angle]; $('hill').setPointerCapture(e.pointerId) };
+$('hill').onpointerdown = e => { if (quiz?.on()) return; stop(); moved(); from = [e.clientY, angle]; $('hill').setPointerCapture(e.pointerId) };
 $('hill').onpointermove = e => { if (from) show(from[1] + (e.clientY - from[0]) / 5) };
 $('hill').onpointerup = $('hill').onpointercancel = () => from = null;
-$('hill').onkeydown = e => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (d && !quiz?.told()) { e.preventDefault(); stop(); moved(); show(angle + d) } };
+$('hill').onkeydown = e => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (d && !quiz?.on()) { e.preventDefault(); stop(); moved(); show(angle + d) } };
 function settle(a) { leaveQuiz(); stop(); document.body.classList.add('settled'); show(Math.round(a * 10) / 10); setLimit(angle); $('next').scrollIntoView({ block: 'nearest', behavior: CALM ? 'auto' : 'smooth' }) }
 $('mark').onclick = () => settle(angle);
 if (HOME) $('ridden').onchange = e => { if (e.target.value) moved(), settle(+e.target.value) };
@@ -169,7 +169,7 @@ function opening() {
 
 setUpHill(() => start(true));
 const friend = parseFloat(new URLSearchParams(location.search).get('friend'));
-if (HOME && !(friend > 0)) quiz = setUpQuiz({ angle: () => angle, show, stop, calm: CALM, done: () => { setFlag(GOAL, '레인보우1'); show(angle); document.querySelector('.ridden').scrollIntoView({ block: 'center', behavior: CALM ? 'auto' : 'smooth' }) } });
+if (HOME && !(friend > 0)) quiz = setUpQuiz({ show, stop, calm: CALM, done: () => { setFlag(GOAL, '레인보우1'); show(angle); document.querySelector('.ridden').scrollIntoView({ block: 'center', behavior: CALM ? 'auto' : 'smooth' }) } });
 if (HOME && !quiz?.on()) setFlag(GOAL, '레인보우1');
 show(friend > 0 && friend <= MAX ? friend : quiz?.on() ? START : limit ?? START); drawLimit(); drawTrip();
 if (quiz?.on() && !CALM) opening();

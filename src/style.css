@@ -9,7 +9,7 @@ section{margin-top:40px}
 a{color:inherit;text-underline-offset:3px}
 :focus-visible{outline:3px solid var(--flag);outline-offset:2px}
 
-#hill{position:relative;height:300px;margin:0 -18px;overflow:hidden;background:var(--sky);touch-action:none;cursor:ns-resize}
+#hill{position:relative;height:clamp(190px,34svh,300px);margin:0 -18px;overflow:hidden;background:var(--sky);touch-action:none;cursor:ns-resize}
 #hill svg{display:block;width:100%;height:100%}
 #deg{position:absolute;right:16px;top:0;font:400 80px/1.15 var(--sign);font-variant-numeric:tabular-nums}
 #fan path{stroke-width:1.5;opacity:.22;transition:opacity .15s}
@@ -26,12 +26,14 @@ button,.go{font:inherit;font-weight:700;min-height:48px;padding:10px 16px;border
 button:hover,.go:hover{background:#e3eaec}button:active,.go:active{transform:translateY(1px)}
 /* 다음에 누를 단추만 진하다: 기울이기 전에는 기울이기, 한 번 기울인 뒤에는 정하기 */
 body:not(.moved) #tilt,.moved:not(.settled) #mark,.go.main{background:var(--ink);color:#fff}body:not(.moved) #tilt:hover,.moved:not(.settled) #mark:hover,.go.main:hover{background:#2c3a47}
-/* 문제를 푸는 동안: 깃발은 답한 뒤에 선다. 내 답과 실제 사이는 색으로 채운다 */
-.quiz #mark,.quiz:not(.told) #goal,body:not(.told) #gap,body:not(.told) #guessed{display:none}
-#goal #guessed{stroke:var(--ink)}.acts[hidden]{display:none}.quiz #tiltacts,.quiz:not(.told) #quizacts{display:inline-flex;margin-right:8px}.quiz.told #tiltacts{display:none}.quiz #list .low{visibility:hidden}#quizacts .main,.quiz.moved #guess{background:var(--ink);color:#fff}
-#same .ai{display:block;margin-bottom:8px;color:var(--soft);font-size:16px}#same cite{display:inline;font-size:14px}#same b{display:block;font:400 21px/1.35 var(--sign);text-wrap:balance}#same .real{font-size:34px;line-height:1.2}#same .gap{margin-bottom:6px}
+/* 문제를 푸는 동안: 깃발은 답한 뒤에 선다. 고른 경사와 실제 사이는 색으로 채운다 */
+.quiz #mark,.quiz:not(.told) #goal,.quiz:not(.told) #tiltacts,body:not(.told) #gap,body:not(.told) #guessed,body:not(.told) #picked,.told #fan,.told #trees path:last-child{display:none}.quiz #hill{touch-action:pan-y;cursor:default}
+#goal #guessed{fill:none;stroke:var(--ink);stroke-width:3;stroke-dasharray:none}.acts[hidden]{display:none}.quiz #list .low{visibility:hidden}#quizacts .main{background:var(--ink);color:#fff}
+.quiz:not(.told) #quizacts{display:grid;grid-template-columns:1fr 1fr}.pick{padding:10px 6px;background:#fff}
+.quiz.told #tiltacts{margin-top:8px}.quiz.told #tilt{background:none;color:inherit}
+#same .ai{display:block;margin-bottom:8px;color:var(--soft);font-size:16px}#same cite{display:inline;font-size:14px}#same b{display:block;font:400 21px/1.35 var(--sign);text-wrap:balance}#same .real{font-size:28px;line-height:1.25;margin-bottom:6px}
 .drag{display:none}
-@media (hover:hover) and (pointer:fine){#tilt{display:none}#guess{background:var(--ink);color:#fff}body:not(.settled) #mark{background:var(--ink);color:#fff}body:not(.settled) #mark:hover{background:#2c3a47}.drag{display:inline}}
+@media (hover:hover) and (pointer:fine){#tilt{display:none}body:not(.settled) #mark{background:var(--ink);color:#fff}body:not(.settled) #mark:hover{background:#2c3a47}.drag{display:inline}}
 .ridden{margin-top:20px}.ridden p{margin:0 0 8px;font-weight:700}.levels{display:grid;grid-template-columns:repeat(3,1fr);margin-bottom:8px}.levels button{padding:10px 4px;background:#fff}.levels [aria-pressed=true]{border-color:var(--flag);box-shadow:inset 0 -4px var(--flag)}select{font:inherit;font-weight:700;width:100%;min-height:48px;padding:10px 40px 10px 12px;border:2px solid var(--ink);border-radius:3px;color:inherit;appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='10'%3E%3Cpath d='M1 2l6 6 6-6' fill='none' stroke='%2317212b' stroke-width='2.5'/%3E%3C/svg%3E") no-repeat right 14px center}
 
 #next{margin:22px -18px 0;padding:20px 18px 22px;background:#fff;border-top:4px dashed var(--flag)}
@@ -76,4 +78,6 @@ input{font:inherit;flex:1 1 180px;min-width:0;min-height:48px;padding:10px 12px;
 .log{list-style:none;margin:0;padding:0}.log li{display:grid;grid-template-columns:1fr auto;padding:10px 0;border-bottom:1px solid var(--line)}.log em{font:400 21px/1.2 var(--sign)}.log small{grid-column:1/-1;font-size:14px;color:var(--soft)}
 @media (min-width:900px){main{max-width:1080px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px;padding-top:0}
 .stage{position:sticky;top:0;align-self:start}.stage header{padding-top:36px}#hill{height:52vh}h1{font-size:34px}.rest{padding-top:36px}#next{margin-top:0}nav{flex-wrap:wrap;margin-top:22px;gap:0 18px}}
+@media (orientation:landscape) and (max-height:480px){main{max-width:none;padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right))}
+.stage{display:grid;grid-template-columns:1fr 1fr;column-gap:24px;align-items:start}.stage header{grid-area:1/1/2/-1;padding:10px 18px}h1{font-size:21px}.stage #hill{grid-column:1;grid-row:2/9;height:calc(100svh - 47px);margin:0 0 0 -18px}.stage>:not(header):not(#hill){grid-column:2}#same{margin-top:8px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}

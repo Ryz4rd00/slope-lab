@@ -68,20 +68,20 @@ class Film:
 
 
 def play(film, base):
-    film.app.click("#tilt")
-    film.say("AI가 “초보자 연습에 최적화”라고 한\n용평 레인보우1, 몇 도일까요?")
-    film.sweep(2.2, 6, 13); film.hold(1)
-    film.app.click("#guess")
-    film.say("실제는 29.7°, 상급입니다.\n내 답과 다른 만큼 색이 찹니다"); film.hold(3.4)
-    film.say("AI가 한 말만 읽고\n기울여서 맞히는 문제입니다")
-    film.app.click("#quizacts .main"); film.app.click("#tilt"); film.sweep(1.8, 10, 19); film.app.click("#guess"); film.hold(2)
-    film.app.click("#quizacts .main"); film.app.click("#tilt"); film.sweep(1.8, 10, 14); film.app.click("#guess")
+    film.say("AI가 “초보자 연습에 최적화”라고 한\n용평 레인보우1, 어디만큼 가파를까요?"); film.hold(3)
+    film.app.click("text=지하주차장 내리막")
+    film.say("주차장 내리막이 아니라\n에스컬레이터만큼 가파릅니다"); film.hold(3.4)
+    film.app.click("#tilt"); film.say("폰을 기울이면\n그 각도로 서 볼 수 있습니다"); film.sweep(2.2, 8, 29.7); film.hold(1)
+    film.app.click("#quizacts .main"); film.hold(1); film.app.click(".pick:nth-child(3)"); film.hold(2)
+    film.app.click("#quizacts .main"); film.hold(1); film.app.click("text=휠체어 경사로")
     film.say("AI 답 72개 중 각도를 말한 답은\n하나도 없습니다"); film.hold(2.8)
     film.app.click("#quizacts .main")
     film.say("몇 도인지 몰라도\n한 번 누르면 갈 곳이 나옵니다")
     film.app.click("text=초급은 타요")
     film.app.wait_for_timeout(700); film.app.evaluate("scrollTo({top: 0, behavior: 'instant'})"); film.hold(2)
     film.scroll(1.2, "#next", 30); film.hold(2)
+    film.say("슬로프 128개 중 123개는\n에스컬레이터보다 완만합니다")
+    film.scroll(1.2, "#everyday", 30); film.hold(3)
     film.say("초보에게 권한 32번 중 15번은\n10° 안에 탈 곳이 없습니다")
     film.scroll(1.2, "#reach", 30); film.hold(3)
     film.go(base + "yongpyong/index.html")
@@ -136,7 +136,7 @@ def main():
         browser.close()
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", str(FPS), "-i", f"{folder}/%04d.jpg", "-c:v", "libx264", "-pix_fmt", "yuv420p",
                         "-crf", "20", "-r", "24", "-movflags", "+faststart", str(ROOT / "demo/demo.mp4")], check=True)
-        subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", "7", "-i", str(ROOT / "demo/demo.mp4"), "-frames:v", "1", "-q:v", "3", str(ROOT / "demo/poster.jpg")], check=True)
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", "5", "-i", str(ROOT / "demo/demo.mp4"), "-frames:v", "1", "-q:v", "3", str(ROOT / "demo/poster.jpg")], check=True)
         print(film.count / FPS, "초")
 
 

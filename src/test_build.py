@@ -1,10 +1,11 @@
+import math
 import os
 import tempfile
 import unittest
 from pathlib import Path
 from claims import ANGLE, NAMES, beginner_line, weekly
 from genrank import is_fresh
-from build import CENTERS, ai_ranks, brand_link, contrast, group_slopes, nearest_resort, out_of_reach, quiz_items, resort_rows, ridden_picker
+from build import CENTERS, ai_ranks, brand_link, contrast, everyday_note, group_slopes, load, nearest_resort, out_of_reach, quiz_items, resort_rows, ridden_picker
 
 
 class BuildTest(unittest.TestCase):
@@ -129,6 +130,24 @@ class QuizTest(unittest.TestCase):
         groups, claims = self.setup_data()
         claims["resorts"]["용평"]["quote"] = self.quote("용평은 크다")
         self.assertNotIn("용평 레인보우1", [q["name"] for q in quiz_items(groups, claims, {})])
+
+
+class EverydayTest(unittest.TestCase):
+    def test_slopes_are_counted_against_each_legal_limit(self):
+        groups = {r: [] for r in CENTERS}
+        groups["무주"] = [{"n": "완만", "a": 9.0}, {"n": "같음", "a": 30.0}, {"n": "가파름", "a": 31.0}]
+        note = everyday_note(groups, load("everyday.json"))
+        self.assertIn("3개 중 2개는 에스컬레이터보다", note)
+        self.assertIn("더 가파른 곳은 무주 가파름뿐", note)
+
+    def test_limits_match_the_law(self):
+        limits = {e["id"]: e["a"] for e in load("everyday.json")}
+        for name, slope in (("ramp", 1 / 12), ("parking", .17), ("stairs", 18 / 26)):
+            self.assertAlmostEqual(limits[name], math.degrees(math.atan(slope)), delta=.06)
+
+    def test_slope_open_to_all_levels_is_not_called_beginner_only(self):
+        groups = group_slopes(load("osm_slopes.json"), {}, {}, load("levels.json"))
+        self.assertEqual(next(s["l"] for s in groups["휘닉스"] if s["n"] == "파노라마"), "초중급")
 
 
 class CacheTest(unittest.TestCase):
