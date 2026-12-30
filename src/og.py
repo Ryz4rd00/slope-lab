@@ -29,7 +29,7 @@ def picture(top, low, angle, label, start, big=False):
 def main():
     (ROOT / "og").mkdir(exist_ok=True)
     groups = group_slopes(load("osm_slopes.json"), load("official.json"), load("names.json"), load("levels.json"))
-    pictures = {"home": picture("AI 하나는 <b>“초보자 연습에 최적화”</b>, 다른 AI는 <b>“최상급”</b>", "폰을 기울여<br>직접 서 보세요<small>용평 레인보우1, 공식 최대 경사</small>", 29.7, "29.7°", 200, big=True)}
+    pictures = {"home": picture("AI가 <b>“초보자 연습에 최적화”</b>라고 한 용평 레인보우", "몇 도일까요?<small>폰을 기울여서 맞혀 보세요</small>", 12, "?°", 200, big=True)}
     for name, (slug, _, _) in CENTERS.items():
         first = easiest_beginner(groups[name])
         pictures[slug] = picture("", f"{name}<br>{html.escape(first['n'])}<small>가장 완만한 초급. 폰을 기울여 미리 서 보기</small>", first["a"], angle_text(first), 250)

@@ -28,11 +28,13 @@ def main():
             page.on("pageerror", lambda error: problems.append(f"오류 {error}"))
             for path in [""] + [c[0] + "/" for c in CENTERS.values()]:
                 page.goto(f"http://127.0.0.1:{server.server_port}/{path}", wait_until="load")
-                page.click("#mark")
-                over = page.evaluate("document.documentElement.scrollWidth") - width
-                small = page.evaluate(SMALL)
-                if over > 0 or small:
-                    problems.append(f"{width} /{path} 넘침 {over} 작은 칸 {small[:4]}")
+                for press in ("#mark",) if path else (None, "#guess", "[data-limit]"):  # 첫 화면은 문제, 답, 내 한계를 정한 뒤를 모두 잰다
+                    if press:
+                        page.locator(press).first.click()
+                    over = page.evaluate("document.documentElement.scrollWidth") - width
+                    small = page.evaluate(SMALL)
+                    if over > 0 or small:
+                        problems.append(f"{width} /{path} {press} 넘침 {over} 작은 칸 {small[:4]}")
             page.close()
         browser.close()
     print("\n".join(problems) or f"폭 {WIDTHS}에서 {len(CENTERS) + 1}쪽 모두 통과")

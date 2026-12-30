@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from claims import ANGLE, NAMES, beginner_line, weekly
 from genrank import is_fresh
-from build import CENTERS, ai_ranks, brand_link, contrast, group_slopes, nearest_resort, out_of_reach, resort_rows, ridden_picker
+from build import CENTERS, ai_ranks, brand_link, contrast, group_slopes, nearest_resort, out_of_reach, quiz_items, resort_rows, ridden_picker
 
 
 class BuildTest(unittest.TestCase):
@@ -104,6 +104,31 @@ class PickerTest(unittest.TestCase):
     def test_row_tells_the_gentlest_slope_next_to_the_ai_count(self):
         row = resort_rows({r: self.slopes for r in CENTERS}, {"resorts": {r: {"beginner": 0} for r in NAMES}}, {})
         self.assertIn("가장 완만한 곳 약 6°", row)
+
+
+class QuizTest(unittest.TestCase):
+    def quote(self, text):
+        return {"text": text, "ai": "A", "week": "w"}
+
+    def setup_data(self):
+        groups = {r: [{"n": f"{r}1", "a": 7.0, "o": False, "l": "초급"}] for r in CENTERS}
+        groups["용평"].append({"n": "레인보우1", "a": 29.7, "o": True, "l": "최상급"})
+        told = {r: {"beginner": 0, "quote": None} for r in NAMES}
+        told["용평"] = {"beginner": 1, "quote": self.quote("레인보우는 초보용")}
+        told["오크밸리"] = {"beginner": 8, "quote": self.quote("넓다")}
+        told["하이원"] = {"beginner": 5, "quote": self.quote("완만하다")}
+        told["무주"] = {"beginner": 9, "quote": None}
+        told["곤지암"] = {"beginner": 9, "quote": self.quote("가깝다")}
+        return groups, {"resorts": told}
+
+    def test_questions_come_from_real_quotes_and_skip_unmapped_resorts(self):
+        groups, claims = self.setup_data()
+        self.assertEqual([q["name"] for q in quiz_items(groups, claims, {"곤지암": {}})], ["용평 레인보우1", "오크밸리 오크밸리1", "하이원 하이원1"])
+
+    def test_rainbow_question_is_dropped_when_the_quote_no_longer_names_it(self):
+        groups, claims = self.setup_data()
+        claims["resorts"]["용평"]["quote"] = self.quote("용평은 크다")
+        self.assertNotIn("용평 레인보우1", [q["name"] for q in quiz_items(groups, claims, {})])
 
 
 class CacheTest(unittest.TestCase):

@@ -1,7 +1,8 @@
 // 기울기, 내 한계, 탈 순서. 저장은 이 휴대폰의 localStorage에만 한다.
-import { $, HOME, MAX, NEAR, SENSOR_WAIT, deg, make, memory, planeTilt, resort, root } from './common.js';
+import { $, HOME, MAX, NEAR, SENSOR_WAIT, deg, make, memory, planeTilt, resort, root, send } from './common.js';
 import { readAnswers } from './answers.js';
 import { drawTrip, tripForm } from './trip.js';
+import { setFlag, setUpQuiz } from './quiz.js';
 import { closest, setUpHill, showMatch } from './hill.js';
 
 const rows = [...document.querySelectorAll('#list li')];
@@ -21,6 +22,8 @@ const mine = document.createElementNS('http://www.w3.org/2000/svg', 'path');
 mine.setAttribute('d', 'M0 0H1200'); mine.setAttribute('class', 'mine');
 
 const trees = [...document.querySelectorAll('#trees path')];
+let quiz = null;
+function leaveQuiz() { if (quiz?.on()) { quiz.end(); setFlag(GOAL, '레인보우1') } }
 const GOAL = 29.7; // 용평 레인보우1, 공식 최대 경사
 const under = (row, a) => row.dataset.all.split(',').filter(x => +x <= a).length;
 
@@ -32,6 +35,7 @@ function show(a) {
   document.body.style.setProperty('--at', angle / MAX);
   trees.forEach(t => t.setAttribute('transform', `translate(${t.dataset.x} ${70 + t.dataset.x * Math.tan(angle * Math.PI / 180)})`)); // 나무는 언제나 똑바로 선다
   if (HOME) {
+    if (quiz?.on()) return; // 문제를 푸는 동안에는 답을 흘리지 않는다
     const like = closest(angle), there = Math.abs(angle - GOAL) <= NEAR;
     rows.forEach(r => r.querySelector('.can').textContent = `${Math.round(angle)}°까지 ${under(r, angle)} / ${r.dataset.all.split(',').length}개`);
     $('same').textContent = there ? `${deg(GOAL)}, 용평 레인보우1입니다. 가장 완만한 레인보우 파라다이스도 14.6° 중급이라 초보 연습용은 아닙니다.` : `${like.resort} ${like.name} 기울기입니다. 여기까지 탈 수 있으면 ${rows.length}곳에서 ${rows.reduce((n, r) => n + under(r, angle), 0)}개를 탑니다.`;
@@ -41,7 +45,7 @@ function show(a) {
   slopes.forEach(s => s.row.classList.toggle('near', near.includes(s)));
   $('same').textContent = near.length ? `지금 이 기울기: ${near.slice(0, 4).map(s => s.name).join(', ')}${near.length > 4 ? ` 외 ${near.length - 4}개` : ''}` : '이 기울기의 슬로프는 여기 없습니다.';
 }
-function stand(a) { stop(); show(a); scrollTo({ top: 0, behavior: CALM ? 'auto' : 'smooth' }) }
+function stand(a) { leaveQuiz(); stop(); show(a); scrollTo({ top: 0, behavior: CALM ? 'auto' : 'smooth' }) }
 
 // 한계를 정한 뒤: 첫 화면은 AI 순서를 내 기울기 순서로 바꾸고, 스키장 화면은 탈 순서를 짠다
 function setLimit(a) { limit = Math.round(a * 10) / 10; const kept = memory.write('slope-limit', limit); drawLimit(); if (!kept) $('next').append(make('p', { textContent: '이 브라우저는 저장을 막아 두어, 창을 닫으면 한계가 지워집니다.' })) }
@@ -98,11 +102,10 @@ function record(slope, ok, beyond) {
 }
 function shareButton(plan) {
   const button = make('button', { textContent: '친구에게 보내기' });
-  button.onclick = async () => {
+  button.onclick = () => {
     const url = `${location.origin}${location.pathname}?friend=${limit}`;
     const text = plan ? `${resort}에서 이 순서로 타자: ${plan.map(s => `${s.name} ${s.text}`).join(', ')}` : `나는 ${deg(limit)}까지 탈 수 있어. 폰을 기울여서 서 봐.`;
-    try { if (navigator.share) await navigator.share({ text, url }); else { await navigator.clipboard.writeText(`${text}\n${url}`); button.textContent = '복사했습니다' } }
-    catch (error) { if (error.name !== 'AbortError') button.after(make('input', { value: url, readOnly: true, ariaLabel: '보낼 주소' })) }
+    send(button, text, url);
   };
   return button;
 }
@@ -120,10 +123,12 @@ function onTilt(e) {
 function stop() { live = measuring = false; removeEventListener('deviceorientation', onTilt); $('tilt').textContent = '폰 기울여 보기'; if (HOME) $('measure').textContent = '언덕에 대고 재기' }
 function noSensor(text) {
   const wasMeasuring = measuring; stop();
+  if (quiz?.on()) { $('same').append(make('span', { textContent: text })); return }
   if (!wasMeasuring) { $('same').textContent = text; return }
   showMatch(angle); $('match').prepend(`${text} 지금은 그림의 기울기로 찾았습니다.`);
 }
 async function start(measure) {
+  if (measure) leaveQuiz();
   if (live) return stop();
   measuring = measure; still = null;
   try { const D = window.DeviceOrientationEvent; if (D?.requestPermission && await D.requestPermission() !== 'granted') throw new Error('denied') }
@@ -139,11 +144,11 @@ const press = chip => chips.forEach(c => c.setAttribute('aria-pressed', c === ch
 const moved = () => { document.body.classList.add('moved'); document.body.classList.remove('settled'); press(null) };
 $('tilt').onclick = () => start(false);
 let from = null;
-$('hill').onpointerdown = e => { stop(); moved(); from = [e.clientY, angle]; $('hill').setPointerCapture(e.pointerId) };
+$('hill').onpointerdown = e => { if (quiz?.told()) return; stop(); moved(); from = [e.clientY, angle]; $('hill').setPointerCapture(e.pointerId) };
 $('hill').onpointermove = e => { if (from) show(from[1] + (e.clientY - from[0]) / 5) };
 $('hill').onpointerup = $('hill').onpointercancel = () => from = null;
-$('hill').onkeydown = e => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); stop(); moved(); show(angle + d) } };
-function settle(a) { stop(); document.body.classList.add('settled'); show(Math.round(a * 10) / 10); setLimit(angle); $('next').scrollIntoView({ block: 'nearest', behavior: CALM ? 'auto' : 'smooth' }) }
+$('hill').onkeydown = e => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (d && !quiz?.told()) { e.preventDefault(); stop(); moved(); show(angle + d) } };
+function settle(a) { leaveQuiz(); stop(); document.body.classList.add('settled'); show(Math.round(a * 10) / 10); setLimit(angle); $('next').scrollIntoView({ block: 'nearest', behavior: CALM ? 'auto' : 'smooth' }) }
 $('mark').onclick = () => settle(angle);
 if (HOME) $('ridden').onchange = e => { if (e.target.value) moved(), settle(+e.target.value) };
 chips.forEach(b => b.onclick = () => { moved(); settle(+b.dataset.limit); press(b) });
@@ -155,18 +160,19 @@ function opening() {
   const began = performance.now(); let touched = false;
   ['pointerdown', 'keydown'].forEach(type => addEventListener(type, () => touched = true, { once: true, capture: true }));
   requestAnimationFrame(function frame(now) {
-    if (touched || live || limit !== null) return;
+    if (touched || live || !quiz.on()) return;
     const t = Math.min(1, Math.max(0, now - began) / OPENING_MS);
-    show(START * (1 - (1 - t) ** 3)); $('same').replaceChildren(...hook);
+    show(START * (1 - (1 - t) ** 3));
     if (t < 1) requestAnimationFrame(frame);
   });
 }
 
 setUpHill(() => start(true));
 const friend = parseFloat(new URLSearchParams(location.search).get('friend'));
-const hook = [...$('same').childNodes];
-show(friend > 0 && friend <= MAX ? friend : limit ?? START); drawLimit(); drawTrip();
-if (HOME && limit === null && !(friend > 0)) { $('same').replaceChildren(...hook); if (!CALM) opening() } // 처음 온 사람에게는 AI끼리 갈린 답부터
+if (HOME && !(friend > 0)) quiz = setUpQuiz({ angle: () => angle, show, stop, calm: CALM, done: () => { setFlag(GOAL, '레인보우1'); show(angle); document.querySelector('.ridden').scrollIntoView({ block: 'center', behavior: CALM ? 'auto' : 'smooth' }) } });
+if (HOME && !quiz?.on()) setFlag(GOAL, '레인보우1');
+show(friend > 0 && friend <= MAX ? friend : quiz?.on() ? START : limit ?? START); drawLimit(); drawTrip();
+if (quiz?.on() && !CALM) opening();
 if (friend > 0 && friend <= MAX) $('same').textContent = `친구는 ${deg(friend)}까지 탈 수 있다고 합니다. 폰을 기울여 같은 각도로 서 보세요.`;
 if (location.hash === '#next' && !$('next').hidden) $('next').scrollIntoView();
 readAnswers();

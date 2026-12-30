@@ -15,3 +15,9 @@ export function planeTilt(beta, gamma) {
   const rad = Math.PI / 180;
   return Math.acos(Math.min(1, Math.abs(Math.cos(beta * rad) * Math.cos(gamma * rad)))) / rad;
 }
+
+// 공유 창이 없으면 복사하고, 복사도 막히면 주소를 보여 준다
+export async function send(button, text, url) {
+  try { if (navigator.share) await navigator.share({ text, url }); else { await navigator.clipboard.writeText(`${text}\n${url}`); button.textContent = '복사했습니다' } }
+  catch (error) { if (error.name !== 'AbortError') button.after(make('input', { value: url, readOnly: true, ariaLabel: '보낼 주소' })) }
+}
