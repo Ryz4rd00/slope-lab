@@ -266,8 +266,65 @@ body:not(.told) #picked,
 .drag {
   display: none;
 }
+/* 카메라: 영상을 화면 가득 깔고 글과 단추만 흰 띠에 둔다 */
+#lens {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--ink);
+  color: var(--ink);
+}
+#lens[open] {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+#lens video,
+#lens canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#lens canvas {
+  touch-action: none;
+}
+#lens .told,
+#lens .acts {
+  position: relative;
+  padding: 12px var(--edge);
+  background: var(--paper);
+}
+#lens .acts {
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+#lens b {
+  font: 400 var(--t4)/1.35 var(--sign);
+}
+#lens p {
+  margin: 0;
+}
+#lens .main {
+  background: var(--ink);
+  color: #fff;
+}
+#lensopen {
+  grid-column: 1 / -1;
+}
+@media (max-width: 350px) {
+  .told #deg {
+    font-size: 60px;
+  }
+}
 @media (hover: hover) and (pointer: fine) {
-  #tilt {
+  #tilt,
+  #lensopen,
+  #lenshome {
     display: none;
   }
   body:not(.settled) #mark {

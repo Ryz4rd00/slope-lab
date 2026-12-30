@@ -3,6 +3,7 @@ import { $, HOME, MAX, NEAR, SENSOR_WAIT, compare, deg, make, memory, planeTilt,
 import { readAnswers } from './answers.js';
 import { drawTrip, tripForm } from './trip.js';
 import { setFlag, setUpQuiz } from './quiz.js';
+import { openLens } from './lens.js';
 import { closest, setUpHill, showMatch } from './hill.js';
 
 const rows = [...document.querySelectorAll('#list li')];
@@ -30,7 +31,7 @@ const under = (row, a) => row.dataset.all.split(',').filter(x => +x <= a).length
 function show(a) {
   angle = Math.max(0, Math.min(MAX, a));
   ['snow', 'skier'].forEach(id => $(id).setAttribute('transform', `translate(0 70) rotate(${angle})`));
-  $('deg').textContent = quiz?.on() && !quiz.told() ? '?°' : Math.round(angle) + '°'; $('hill').setAttribute('aria-valuenow', Math.round(angle));
+  $('deg').textContent = !quiz?.on() ? Math.round(angle) + '°' : quiz.told() ? deg(angle) : '?°'; $('hill').setAttribute('aria-valuenow', Math.round(angle));
   fan.forEach(f => f.path.classList.toggle('hit', Math.abs(f.a - angle) <= NEAR / 2));
   document.body.style.setProperty('--at', angle / MAX);
   trees.forEach(t => t.setAttribute('transform', `translate(${t.dataset.x} ${70 + t.dataset.x * Math.tan(angle * Math.PI / 180)})`)); // 나무는 언제나 똑바로 선다
@@ -150,6 +151,7 @@ $('hill').onpointerup = $('hill').onpointercancel = () => from = null;
 $('hill').onkeydown = e => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (d && !quiz?.on()) { e.preventDefault(); stop(); moved(); show(angle + d) } };
 function settle(a) { leaveQuiz(); stop(); document.body.classList.add('settled'); show(Math.round(a * 10) / 10); setLimit(angle); $('next').scrollIntoView({ block: 'nearest', behavior: CALM ? 'auto' : 'smooth' }) }
 $('mark').onclick = () => settle(angle);
+if (HOME) $('lenshome').onclick = () => { stop(); openLens({ name: '용평 레인보우1', a: GOAL }, text => $('match').textContent = text) };
 if (HOME) $('ridden').onchange = e => { if (e.target.value) moved(), settle(+e.target.value) };
 chips.forEach(b => b.onclick = () => { moved(); settle(+b.dataset.limit); press(b) });
 slopes.forEach(s => s.row.firstChild.onclick = () => stand(s.a));

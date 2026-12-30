@@ -11,12 +11,16 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
+# 카메라에 비칠 에스컬레이터. 실제 촬영이 아니라 30도로 그린 그림이다
+ESCALATOR = '''<body style="margin:0"><svg width="720" height="1280" viewBox="0 0 720 1280"><path fill="#d9dcdb" d="M0 0h720v1280H0z"/><path fill="#c6cbca" d="M0 0h720v250H0z"/><path fill="#b0b6b5" d="M0 1130h720v150H0z"/>
+<path stroke="#c9cdcc" stroke-width="3" d="M120 250v880M300 250v880M480 250v880M660 250v880"/><g transform="translate(360 700) rotate(30)"><path fill="#a9c3c9" opacity=".75" d="M-600 -190h1200v150H-600z"/><path stroke="#23282b" stroke-width="22" stroke-linecap="round" d="M-600 -196h1200"/><path fill="#7f8788" d="M-600 0h1200v120H-600z"/><path fill="#5d6566" d="M-600 92h1200v28H-600z"/></g>
+<path fill="#4a5254" d="M-60 457.5STEPSz"/></svg>'''.replace("STEPS", "".join("h42v24.25" for _ in range(20)))
 FPS, WIDTH, HEIGHT, BAR = 12, 540, 960, 170
 STAGE = f"""<!doctype html><meta charset=utf-8><style>*{{box-sizing:border-box}}body{{margin:0;background:#17212b;color:#fff;font-family:'Apple SD Gothic Neo',sans-serif;overflow:hidden}}
 #bar{{height:{BAR}px;padding:26px 28px;position:relative}}#cap{{font-size:27px;line-height:1.4;font-weight:700;white-space:pre-line}}small{{position:absolute;left:28px;bottom:14px;font-size:14px;color:#c3cbce}}
 #phone{{position:absolute;right:30px;top:62px;width:84px;height:15px;border-radius:4px;background:#fff;border-bottom:4px solid #d9480f}}iframe{{border:0;width:{WIDTH}px;height:{HEIGHT - BAR}px;display:block}}
 #shot{{position:absolute;left:60px;top:300px;width:420px;border:6px solid #17212b;display:none}}</style>
-<div id=bar><div id=cap></div><div id=phone></div><small>기울기는 컴퓨터에서 재현했습니다 · 출처 GenRank.com</small></div><iframe src=/index.html></iframe><img id=shot>"""
+<div id=bar><div id=cap></div><div id=phone></div><small>기울기와 카메라 장면은 컴퓨터에서 재현했습니다 · 출처 GenRank.com</small></div><iframe src=/index.html></iframe><img id=shot>"""
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -44,6 +48,10 @@ class Film:
         self.app.evaluate("a => dispatchEvent(new DeviceOrientationEvent('deviceorientation', {beta: a, gamma: 0}))", angle)
         self.page.evaluate("a => document.getElementById('phone').style.transform = `rotate(${a}deg)`", angle)
 
+    def upright(self, roll):
+        """세워 든 폰을 옆으로 roll도 기울인다."""
+        self.app.evaluate("r => dispatchEvent(new DeviceOrientationEvent('deviceorientation', {beta: 90 - Math.abs(r), gamma: r ? -90 * Math.sign(r) : 0}))", roll)
+
     def say(self, text):
         self.page.evaluate("t => document.getElementById('cap').textContent = t", text)
 
@@ -67,10 +75,23 @@ class Film:
         self.page.wait_for_timeout(500)
 
 
+def film_escalator(tool, folder):
+    """그린 에스컬레이터를 가짜 카메라 영상으로 만든다."""
+    browser = tool.chromium.launch()
+    page = browser.new_page(viewport={"width": 720, "height": 1280})
+    page.set_content(ESCALATOR); page.screenshot(path=f"{folder}/escalator.png"); browser.close()
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-loop", "1", "-i", f"{folder}/escalator.png", "-t", "1", "-r", "10", "-pix_fmt", "yuvj420p", "-q:v", "3", f"{folder}/escalator.mjpeg"], check=True)
+    return [f"--use-file-for-fake-video-capture={folder}/escalator.mjpeg", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]
+
+
 def play(film, base):
     film.say("AI가 “초보자 연습에 최적화”라고 한\n용평 레인보우1, 어디만큼 가파를까요?"); film.hold(3)
     film.app.click("text=지하주차장 내리막")
     film.say("주차장 내리막이 아니라\n에스컬레이터만큼 가파릅니다"); film.hold(3.4)
+    film.app.click("#lensopen"); film.app.wait_for_selector("#lens[open]"); film.app.wait_for_timeout(600)
+    film.say("카메라로 에스컬레이터를 비추면\n그 위에 슬로프가 겹칩니다")
+    film.hold(3.2, lambda t: film.upright(9 * (1 - t))); film.page.screenshot(path=str(ROOT / "docs/lens.jpg"), type="jpeg", quality=86, clip={"x": 0, "y": BAR, "width": WIDTH, "height": HEIGHT - BAR})
+    film.app.click("#lens .acts button:last-child"); film.hold(.5)
     with film.page.expect_download() as told:
         film.app.click("text=그림으로 보내기")
     told.value.save_as(f"{film.folder}/told.png")
@@ -134,7 +155,7 @@ def main():
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_port}/"
     with tempfile.TemporaryDirectory() as folder, sync_playwright() as tool:
-        browser = tool.chromium.launch()
+        browser = tool.chromium.launch(args=film_escalator(tool, folder))
         page = browser.new_page(viewport={"width": WIDTH, "height": HEIGHT}, device_scale_factor=2, has_touch=True)
         page.set_default_timeout(8000)
         page.add_init_script("if (window.DeviceOrientationEvent) DeviceOrientationEvent.requestPermission = async () => 'granted'")

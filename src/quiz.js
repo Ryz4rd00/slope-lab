@@ -1,5 +1,6 @@
 // 첫 화면 문제: AI가 한 말만 읽고 매일 지나는 경사 가운데 하나를 누르면, 그 경사와 실제 슬로프를 그림에 겹친다
 import { drawCompare } from './card.js';
+import { openLens } from './lens.js';
 import { $, compare, deg, everyday, make, memory, nearestEveryday, send, sendPicture } from './common.js';
 
 const FLAG_X = 206, REVEAL_MS = 900, FAR = 1200, STEP = 26, LABEL_X = 250, CLOSE = 3, STEPPED = ['escalator', 'stairs'];
@@ -57,7 +58,9 @@ export function setUpQuiz(hands) {
     const go = last ? make('button', { className: 'main', textContent: '내가 탈 곳 찾기', onclick: finish }) : make('button', { className: 'main', textContent: '다음 문제', onclick: next });
     const picture = make('button', { textContent: '그림으로 보내기' });
     picture.onclick = () => sendPicture(picture, () => drawCompare({ name: q.name, a: q.a, text: q.text, quote: q.quote, ai: q.ai, like: nearestEveryday(q.a), said: compare(q.a) }));
-    acts.replaceChildren(go, dare, picture, $('tilt')); go.focus({ preventScroll: true });
+    const lens = make('button', { id: 'lensopen', textContent: '카메라로 계단에 겹쳐 보기' });
+    lens.onclick = () => { hands.stop(); openLens(q, text => $('same').append(make('span', { textContent: ` ${text}` }))) };
+    acts.replaceChildren(go, dare, lens, picture, $('tilt')); go.focus({ preventScroll: true });
   }
   function slide(start, end) {
     if (hands.calm) return hands.show(end);

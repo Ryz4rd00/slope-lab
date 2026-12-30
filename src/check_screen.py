@@ -17,12 +17,43 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+# 세워 든 폰을 0도, 옆으로 90도 돌렸을 때와 비스듬히(위쪽이 화면 오른쪽으로 20도) 들었을 때
+HOLDS = ((90, 0, 0), (80, 0, 0), (0, -90, 90), (70, -90, 20))
+
+
+def check_lens(browser, port):
+    """휴대폰에서 카메라를 열어 수평 보정, 화면 안에 드는지, 닫은 뒤 카메라가 꺼지는지 본다."""
+    problems = []
+    for width, height in ((320, 568), (390, 844), (844, 390)):
+        page = browser.new_context(viewport={"width": width, "height": height}, has_touch=True, is_mobile=True).new_page()
+        page.on("pageerror", lambda error: problems.append(f"카메라 오류 {error}"))
+        page.add_init_script("if (window.DeviceOrientationEvent) DeviceOrientationEvent.requestPermission = async () => 'granted'")
+        page.goto(f"http://127.0.0.1:{port}/", wait_until="load")
+        page.locator(".pick").first.click()
+        page.locator("#lensopen").click()
+        page.wait_for_selector("#lens[open]")
+        turned = page.evaluate("screen.orientation.angle")  # 가로 화면은 화면이 이미 돌아간 만큼 뺀다
+        for beta, gamma, want in HOLDS:
+            roll = page.evaluate("([beta, gamma]) => { for (let i = 0; i < 60; i++) dispatchEvent(new DeviceOrientationEvent('deviceorientation', {beta, gamma})); return +document.getElementById('lens').dataset.roll }", [beta, gamma])
+            if abs((roll - want + turned + 180) % 360 - 180) > .5:
+                problems.append(f"{width} 카메라 수평 {roll}, 맞는 값 {want - turned}")
+        out = page.evaluate("[...document.querySelectorAll('#lens button')].filter(b => { const r = b.getBoundingClientRect(); return r.bottom > innerHeight || r.right > innerWidth || r.height < 44 }).length")
+        track = page.evaluate_handle("document.querySelector('#lens video').srcObject.getTracks()[0]")
+        page.locator("#lens button").last.click()
+        page.wait_for_timeout(200)
+        if out or track.evaluate("t => t.readyState") != "ended" or page.locator("#lens").count():
+            problems.append(f"{width} 카메라 단추 {out}개가 밖이거나 닫히지 않음")
+        page.context.close()
+    return problems
+
+
 def main():
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT / "site"))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     problems = []
     with sync_playwright() as tool:
-        browser = tool.chromium.launch()
+        browser = tool.chromium.launch(args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"])
+        problems += check_lens(browser, server.server_port)
         for width, height in SIZES:
             page = browser.new_page(viewport={"width": width, "height": height})
             page.on("pageerror", lambda error: problems.append(f"오류 {error}"))

@@ -290,7 +290,7 @@ def main():
                    aistatic=f'최근 10주 답 {claims["answers"]}개 중 {claims["resorts"][name]["named"]}개가 이름을 댔습니다.')
     if (ROOT / "og").exists():
         shutil.copytree(ROOT / "og", site / "og", dirs_exist_ok=True)
-    for name in ("app.js", "common.js", "answers.js", "hill.js", "quiz.js", "card.js", "trip.js"):
+    for name in ("app.js", "common.js", "answers.js", "hill.js", "quiz.js", "card.js", "lens.js", "trip.js"):
         shutil.copy(ROOT / "src" / name, site / name)
     shutil.copy(ROOT / "data/claims.json", site / "claims.json")
     shutil.copytree(ROOT / "demo", site / "demo", dirs_exist_ok=True)
