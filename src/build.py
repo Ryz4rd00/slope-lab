@@ -243,6 +243,14 @@ def everyday_note(groups, everyday):
             f'<ul class="log">{lines}</ul><p class="src">법으로 정한 가장 가파른 값입니다. 실제로 지나는 곳은 이보다 완만할 수 있습니다.</p></section>')
 
 
+def resort_facts(slopes, everyday):
+    """스키장마다 다른 설명을 쓴다: 가장 완만한 곳과 가장 가파른 곳을 매일 지나는 경사에 견준다."""
+    escalator = next(e for e in everyday if e["id"] == "escalator")
+    over = sum(s["a"] > escalator["a"] for s in slopes)
+    steeper = f'{over}개는 에스컬레이터(30°)보다 가파릅니다' if over else '에스컬레이터(30°)보다 가파른 곳은 없습니다'
+    return f'{len(slopes)}개 중 {steeper}. 가장 완만한 {slopes[0]["n"]} {angle_text(slopes[0])}, 가장 가파른 {slopes[-1]["n"]} {angle_text(slopes[-1])}.'
+
+
 def map_url(resort):
     _, lat, lon = CENTERS[resort]
     return html.escape(f"https://map.kakao.com/link/to/{urllib.parse.quote(resort + ' 스키장')},{lat},{lon}")
@@ -266,23 +274,23 @@ def main():
     official, claims, missing, template = load("official.json"), load("claims.json"), load("missing.json"), (ROOT / "src/page.html").read_text()
     groups = group_slopes(load("osm_slopes.json"), official, load("names.json"), load("levels.json"))
     total, everyday = sum(map(len, groups.values())), load("everyday.json")
-    template = template.replace("{{everyday}}", json.dumps([{k: e[k] for k in ("id", "n", "a")} for e in everyday], ensure_ascii=False))
+    template = template.replace("{{css}}", (ROOT / "src/style.css").read_text()).replace("{{everyday}}", json.dumps([{k: e[k] for k in ("id", "n", "a")} for e in everyday], ensure_ascii=False))
     site, items = ROOT / "site", quiz_items(groups, claims, missing)
-    write_page(site, template, title="그 슬로프 몇 도야? 에스컬레이터와 견줘 보기", h1="그 슬로프, 에스컬레이터보다 가파를까?",
+    write_page(site, template, title="그 슬로프 몇 도야? 에스컬레이터와 견줘 보기", h1="그 슬로프, 에스컬레이터보다 가파를까?", lead="AI가 초보에게 권한 스키 슬로프를 일상 경사와 견줍니다", ogalt="AI가 초보자 연습에 최적화라고 한 용평 레인보우, 에스컬레이터보다 가파를까?",
                desc=f"AI가 추천한 스키장 {len(groups)}곳, 슬로프 {total}개를 에스컬레이터, 지하주차장 내리막, 계단과 견줍니다. 폰을 기울이면 그 각도로 서 볼 수 있습니다.",
                url=f"{SITE_URL}/", og=f"{SITE_URL}/og/home.png", nav=nav(""), rows=resort_rows(groups, claims, missing), src=source_line(claims) + ". " + unlisted_line(claims), note=home_note(groups, claims, missing, everyday), week=claims["week"], root="./", resort="",
                picker=ridden_picker(groups), hill=(ROOT / "src/hill.html").read_text(), goal=(ROOT / "src/goal.html").read_text(), hilljump=f'<p class="hop"><a href="#hillcard">동네 언덕 재기</a><a href="{QUESTION_URL}">AI 답 출처: GenRank.com</a></p>', aisrc=source_line(claims), first=first_question(items), quiz=quiz_data(items, claims), listhead=f"AI가 초보에게 많이 권한 순서, {len(CENTERS)}곳", aihead="이번 주 AI의 추천",
                aistatic=f"최근 10주 치 답은 {claims['answers']}개입니다.")
     for name, (slug, _, _) in CENTERS.items():
-        write_page(site / slug, template, title=f"{name} 슬로프 몇 도야? 폰을 기울여 미리 서 보기", h1=f"폰을 기울이면, 그만큼 가파른 {name} 슬로프가 나옵니다",
-                   desc=f"{name} 슬로프 {len(groups[name])}개의 가장 가파른 100m와, AI가 {particle(name)} 초보에게 권한 답을 나란히 봅니다.",
+        write_page(site / slug, template, title=f"{name} 슬로프 {len(groups[name])}개 경사도, 에스컬레이터와 견줘 보기", h1=f"{name} 슬로프, 에스컬레이터보다 가파를까?", lead=resort_facts(groups[name], everyday), ogalt=f"{name}에서 가장 완만한 초급 슬로프의 기울기",
+                   desc=f"{name} 슬로프 {resort_facts(groups[name], everyday)} AI 답 {claims['answers']}개 중 {claims['resorts'][name]['beginner']}개가 초보에게 권했습니다.",
                    url=f"{SITE_URL}/{slug}/", og=f"{SITE_URL}/og/{slug}.png", nav=nav("../", name), rows=slope_rows(groups[name]),
                    src=source_line(claims), note=resort_note(name, groups[name], claims, official, missing), week=claims["week"], root="../", resort=name,
                    picker="", quiz="", hill="", goal="", hilljump="", aisrc=source_line(claims), first="그림을 위아래로 밀거나 폰을 기울이면 그 각도의 슬로프 이름이 나옵니다.", listhead=f"{name} 슬로프, 완만한 순서", aihead=f"이번 주 AI가 본 {name}",
                    aistatic=f'최근 10주 답 {claims["answers"]}개 중 {claims["resorts"][name]["named"]}개가 이름을 댔습니다.')
     if (ROOT / "og").exists():
         shutil.copytree(ROOT / "og", site / "og", dirs_exist_ok=True)
-    for name in ("style.css", "app.js", "common.js", "answers.js", "hill.js", "quiz.js", "trip.js"):
+    for name in ("app.js", "common.js", "answers.js", "hill.js", "quiz.js", "card.js", "trip.js"):
         shutil.copy(ROOT / "src" / name, site / name)
     shutil.copy(ROOT / "data/claims.json", site / "claims.json")
     shutil.copytree(ROOT / "demo", site / "demo", dirs_exist_ok=True)

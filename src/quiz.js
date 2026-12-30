@@ -1,5 +1,6 @@
 // 첫 화면 문제: AI가 한 말만 읽고 매일 지나는 경사 가운데 하나를 누르면, 그 경사와 실제 슬로프를 그림에 겹친다
-import { $, compare, deg, everyday, make, memory, nearestEveryday, send } from './common.js';
+import { drawCompare } from './card.js';
+import { $, compare, deg, everyday, make, memory, nearestEveryday, send, sendPicture } from './common.js';
 
 const FLAG_X = 206, REVEAL_MS = 900, FAR = 1200, STEP = 26, LABEL_X = 250, CLOSE = 3, STEPPED = ['escalator', 'stairs'];
 const { told, items } = $('quiz') ? JSON.parse($('quiz').textContent) : { told: '', items: [] };
@@ -33,6 +34,7 @@ export function setUpQuiz(hands) {
   function ask() {
     document.body.classList.remove('told', 'moved');
     $('same').replaceChildren(...question(items[index], index, friend));
+    $('tiltacts').prepend($('tilt'));
     acts.replaceChildren(...everyday.map(e => make('button', { className: 'pick', textContent: e.n, onclick: () => answer(e) })));
   }
   function answer(pick) {
@@ -53,7 +55,9 @@ export function setUpQuiz(hands) {
     const dare = make('button', { textContent: '친구에게 문제 내기' });
     dare.onclick = () => send(dare, `AI가 “${q.quote}”라고 했어. ${q.name}, 나는 ${pick.n}만큼 가파르다고 봤는데 너는?`, `${location.origin}${location.pathname}?${new URLSearchParams({ q: q.name, pick: pick.id })}`);
     const go = last ? make('button', { className: 'main', textContent: '내가 탈 곳 찾기', onclick: finish }) : make('button', { className: 'main', textContent: '다음 문제', onclick: next });
-    acts.replaceChildren(go, dare); go.focus({ preventScroll: true });
+    const picture = make('button', { textContent: '그림으로 보내기' });
+    picture.onclick = () => sendPicture(picture, () => drawCompare({ name: q.name, a: q.a, text: q.text, quote: q.quote, ai: q.ai, like: nearestEveryday(q.a), said: compare(q.a) }));
+    acts.replaceChildren(go, dare, picture, $('tilt')); go.focus({ preventScroll: true });
   }
   function slide(start, end) {
     if (hands.calm) return hands.show(end);
@@ -69,7 +73,7 @@ export function setUpQuiz(hands) {
   function finish() { memory.write('slope-quiz', version); end(); hands.done() }
   function end() {
     if (!on) return;
-    on = false; document.body.classList.remove('quiz', 'told'); acts.hidden = true;
+    on = false; $('tiltacts').prepend($('tilt')); document.body.classList.remove('quiz', 'told'); acts.hidden = true;
   }
   if (on) { document.body.classList.add('quiz'); acts.hidden = false; ask() }
   return { on: () => on, told: () => document.body.classList.contains('told'), end };

@@ -28,3 +28,14 @@ export async function send(button, text, url) {
   try { if (navigator.share) await navigator.share({ text, url }); else { await navigator.clipboard.writeText(`${text}\n${url}`); button.textContent = '복사했습니다' } }
   catch (error) { if (error.name !== 'AbortError') button.after(make('input', { value: url, readOnly: true, ariaLabel: '보낼 주소' })) }
 }
+
+// 그림 보내기가 안 되는 브라우저에서는 내려받는다
+export async function sendPicture(button, draw) {
+  const label = button.textContent;
+  button.textContent = '그리는 중';
+  try {
+    const file = new File([await draw()], 'slope.png', { type: 'image/png' });
+    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); button.textContent = label; return }
+    make('a', { href: URL.createObjectURL(file), download: 'slope.png' }).click(); button.textContent = '그림을 내려받았습니다';
+  } catch (error) { button.textContent = error.name === 'AbortError' ? label : '그리지 못했습니다. 다시 누르기' }
+}

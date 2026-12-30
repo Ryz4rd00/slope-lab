@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from claims import ANGLE, NAMES, beginner_line, weekly
 from genrank import is_fresh
-from build import CENTERS, ai_ranks, brand_link, contrast, everyday_note, group_slopes, load, nearest_resort, out_of_reach, quiz_items, resort_rows, ridden_picker
+from build import CENTERS, ai_ranks, brand_link, contrast, everyday_note, resort_facts, group_slopes, load, nearest_resort, out_of_reach, quiz_items, resort_rows, ridden_picker
 
 
 class BuildTest(unittest.TestCase):
@@ -139,6 +139,11 @@ class EverydayTest(unittest.TestCase):
         note = everyday_note(groups, load("everyday.json"))
         self.assertIn("3개 중 2개는 에스컬레이터보다", note)
         self.assertIn("더 가파른 곳은 무주 가파름뿐", note)
+
+    def test_each_resort_gets_its_own_description(self):
+        slopes = [{"n": "낮은", "a": 8.0, "o": True}, {"n": "높은", "a": 31.0, "o": False}]
+        self.assertEqual(resort_facts(slopes, load("everyday.json")), "2개 중 1개는 에스컬레이터(30°)보다 가파릅니다. 가장 완만한 낮은 8.0°, 가장 가파른 높은 약 31°.")
+        self.assertIn("가파른 곳은 없습니다", resort_facts(slopes[:1], load("everyday.json")))
 
     def test_limits_match_the_law(self):
         limits = {e["id"]: e["a"] for e in load("everyday.json")}
